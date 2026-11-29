@@ -42,6 +42,7 @@ select{font-size:15px;padding:2px}
 
 // === Конфигурация ===
 const JOKES=true;
+const MUSIC=false;
 const CFG = {
   MAXV: 3,          // базовая скорость танка (клеток в секунду)
   ACC: 3,           // ускорение танка при плавном движении
@@ -76,8 +77,7 @@ const KEYS=[
   {u:'ArrowUp',d:'ArrowDown',l:'ArrowLeft',r:'ArrowRight',f:'KeyM'},
   {u:'KeyI',d:'KeyK',l:'KeyJ',r:'KeyL',f:'KeyY'}];
 const COLORS=['#e74c3c','#3498db','#2ecc71','#f1c40f'];
-const BTYPES={hp:{c:'#e91e63',s:'+'},speed:{c:'#00bcd4',s:'»'},ammo:{c:'#ff9800',s:'•'},nuke:{c:'#ff0000',s:'Я'},laser:{c:'#e01b24',s:'Л',sq:true},missile:{c:'#e01b24',s:'Р'}};
-const WEAPON_BONUSES=new Set(['nuke','laser','missile']);
+const BTYPES={hp:{c:'#e91e63',s:'+'},speed:{c:'#00bcd4',s:'»'},ammo:{c:'#ff9800',s:'•'},nuke:{c:'#ff0000',s:'Я'},laser:{c:'#e01b24',s:'Л',sq:true},missile:{c:'#e01b24',s:'Р'},railgun:{c:'#1e6bff',s:'Р'},shotgun:{c:'#e01b24',s:'Д'},breach:{c:'#ff7800',s:'>>'}};
 const rnd=n=>Math.floor(Math.random()*n);
 const norm=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -115,6 +115,46 @@ class Input{
     document.addEventListener('mouseleave',()=>{this.mouse.l=this.mouse.r=false;});
   }
 }
+
+// === Фоновая музыка ===
+const MUSIC_FILES=[
+  'music/1.mp3',
+];
+class Music{
+  constructor(files){
+    this.files=files;this.i=0;this.audio=null;this.paused=false;
+    window.addEventListener('keydown',e=>{
+      if(e.repeat||!this.audio)return;
+      if(e.code==='Digit1')this.prev();
+      else if(e.code==='Digit2')this.toggle();
+      else if(e.code==='Digit3')this.next();
+    });
+  }
+  start(){
+    if(!MUSIC||!this.files.length)return;
+    this.stop();this.load(0);
+  }
+  load(i){
+    if(this.audio){this.audio.pause();this.audio.onended=null;this.audio.src='';}
+    this.i=(i+this.files.length)%this.files.length;
+    this.audio=new Audio(this.files[this.i]);
+    this.audio.onended=()=>this.next();
+    this.paused=false;
+    this.audio.play().catch(()=>{});
+  }
+  next(){if(this.audio)this.load(this.i+1);}
+  prev(){if(this.audio)this.load(this.i-1);}
+  toggle(){
+    if(!this.audio)return;
+    if(this.paused)this.audio.play().catch(()=>{});else this.audio.pause();
+    this.paused=!this.paused;
+  }
+  stop(){
+    if(this.audio){this.audio.pause();this.audio.onended=null;this.audio=null;}
+  }
+}
+const music=new Music(MUSIC_FILES);
+music.start();
 
 // === Карта: каждая клетка хранит строку сторон стен ('' = пусто, 'ne' = две стены) ===
 class GameMap{
@@ -337,6 +377,12 @@ class Tank{
     }
     if(blocked&&g.opts.smooth)this.v*=0.93;
     if(fire&&!this.fireWas)this.shoot();
+    if(blocked&&thr&&this.breach>0){
+      const dir=thr>0?this.a:this.a+Math.PI,
+        R=this.R,ax=this.x+Math.cos(dir)*(R+this.g.T*0.06),
+        ay=this.y+Math.sin(dir)*(R+this.g.T*0.06);
+      if(this.g.map.pointWall(ax,ay)&&!this.g.map.breakAt(ax,ay))this.breach--;
+    }
     this.fireWas=fire;
   }
 
@@ -346,7 +392,15 @@ class Tank{
     this.v=0;
     this.bomb=null;
     if(!JOKES||this.alarm)return;
-    new Audio('died1.mp3').play().catch(()=>{});
+    new Audio('sounds/died1.mp3').play().catch(()=>{});
+  }
+
+  fireShotgun(g){
+    for(let i=0;i<15;i++){
+      const a=this.angle+(Math.random()-0.5)*Math.PI/2; // конус 90° перед дулом
+      g.pellets.push(new Pellet(this,Math.cos(a),Math.sin(a)));
+    }
+    this.special=null;
   }
 
   shoot(){
@@ -356,12 +410,20 @@ class Tank{
       const k=this.special;this.special=null;
       if(k==='laser'){
         this.g.lasers.push(new Laser(this,this.g));
-        new Audio('laser.mp3').play().catch(()=>{});
+        new Audio('sounds/laser.mp3').play().catch(()=>{});
       }
       else if(k==='missile'){
         this.g.missiles.push(new Missile(this,this.g));
         this.cd=5;
-        if(JOKES)new Audio('missile1.mp3').play().catch(()=>{});
+        if(JOKES)new Audio('sounds/missile1.mp3').play().catch(()=>{});
+      }
+      else if(k==='railgun')this.g.rails.push(new RailShot(this,this.g));
+      else if(k==='shotgun'){
+        new Audio('sounds/shotgun.mp3').play().catch(()=>{});
+        for(let i=0;i<20;i++){
+          const a=this.a+(Math.random()-0.5)*Math.PI/2; // конус 90° перед дулом
+          this.g.pellets.push(new Pellet(this,Math.cos(a),Math.sin(a)));
+        }
       }
       else this.bomb=this.g.launchBomb(this);
       return;
@@ -441,7 +503,7 @@ class Bomb{
   explode(g){
     if(this.dead)return;
     this.dead=true;
-    new Audio('bomb1.mp3').play().catch(()=>{}); // звук один раз
+    new Audio('sounds/bomb1.mp3').play().catch(()=>{}); // звук один раз
     g.stopAlarm();
     const T=g.T;
     for(let k=0;k<CFG.NUKE_SHARDS;k++){
@@ -563,11 +625,11 @@ class Missile{
     this.a=owner.a;
     this.x=owner.x+Math.cos(owner.a)*(owner.R+4);
     this.y=owner.y+Math.sin(owner.a)*(owner.R+4);
-    this.sp=T*3;  // скорость, пикселей в секунду
-    this.turn=3.5;  // скорость поворота, радиан в секунду
+    this.sp=T*3;   // скорость, пикселей в секунду
+    this.turn=3.5; // скорость поворота, радиан в секунду
     this.R=T*0.07; // размер
-    this.life=10; // время жизни после выстрела (с)
-    this.flown=0; // пройденный путь
+    this.life=10;  // время жизни после выстрела (с)
+    this.flown=0;  // пройденный путь
     this.dead=false;
     this.cd=0;
     this.slow=0.1;  // оставшееся время замедления, секунды
@@ -668,6 +730,80 @@ class Missile{
   }
 }
 
+// === Рельсотрон ===
+class RailShot{
+  constructor(owner,g){
+    const T=g.T,R0=owner.R+4;
+    this.owner=owner;this.g=g;this.a=owner.a;
+    this.x=owner.x+Math.cos(owner.a)*R0;
+    this.y=owner.y+Math.sin(owner.a)*R0;
+    this.age=0;this.life=0.35;      // время жизни луча
+    this.thin=T*0.04;this.thick=T*0.28;
+    this.len=0;this.dead=false;
+    this.fire();
+  }
+  fire(){
+    // мгновенно ломает внутренние стены и убивает танки по пути до края карты
+    const g=this.g,T=g.T,c=Math.cos(this.a),s=Math.sin(this.a),step=T*0.05;
+    const max=(g.map.w+g.map.h)*T*2;
+    let d=0;
+    while(d<max){
+      d+=step;
+      const px=this.x+c*d,py=this.y+s*d;
+      if(g.map.breakAt(px,py))break; // внешняя стена или край карты
+      for(const t of g.tanks){
+        //if(!t.alive||t===this.owner)continue;
+        if(Math.hypot(t.x-px,t.y-py)<t.R+T*0.1)t.die();
+      }
+    }
+    const railSound = new Audio('sounds/railgun.ogg');
+    railSound.play().catch(()=>{});
+    this.len=d;
+  }
+  update(dt){
+    if((this.age+=dt)>=this.life)this.dead=true;
+  }
+  draw(c){
+    const k=Math.min(1,this.age/0.12);          // толщина растёт за 0.12 секунды
+    const w=this.thin+(this.thick-this.thin)*k;
+    c.save();c.translate(this.x,this.y);c.rotate(this.a);
+    c.fillStyle='rgba(120,220,255,0.9)';
+    c.fillRect(0,-w/2,this.len,w);
+    c.restore();
+  }
+}
+
+// === Дробинка ===
+class Pellet{
+  constructor(owner,dx,dy){
+    const g=owner.g,T=g.T,s=CFG.BSPEED*T*2.5;
+    Object.assign(this,{owner,g,x:owner.x,y:owner.y,vx:dx*s,vy:dy*s,traveled:0,dead:false});
+    // стартуем у края корпуса, а не за стеной: если точка уже в стене, дробинка не создаётся
+    const sx=owner.x+dx*(owner.R+1),sy=owner.y+dy*(owner.R+1);
+    if(g.map.pointWall(sx,sy)){this.dead=true;return;}
+    this.x=sx;this.y=sy;
+  }
+  update(dt,g){
+    const T=g.T,dist=Math.hypot(this.vx,this.vy)*dt,
+      n=Math.max(1,Math.ceil(dist/(T*CFG.STEP))),sdt=dt/n;
+    for(let k=0;k<n&&!this.dead;k++){
+      const nx=this.x+this.vx*sdt,ny=this.y+this.vy*sdt;
+      if(g.map.pointWall(nx,ny)){this.dead=true;return;}
+      this.traveled+=Math.hypot(nx-this.x,ny-this.y);
+      this.x=nx;this.y=ny;
+      for(const t of g.tanks){
+        if(!t.alive)continue;
+        if(t===this.owner&&this.traveled<T)continue;
+        if(Math.hypot(t.x-this.x,t.y-this.y)<t.R+2){
+          t.hp--;if(t.hp<=0)t.alive=false;
+          this.dead=true;return;
+        }
+      }
+    }
+  }
+  draw(c){c.fillStyle=this.owner.color;c.beginPath();c.arc(this.x,this.y,2,0,7);c.fill();}
+}
+
 // === Игра (матч из нескольких раундов) ===
 class Game{
   constructor(){
@@ -680,7 +816,7 @@ class Game{
     document.body.appendChild(this.fpsEl);
     window.addEventListener('keydown',e=>{
       if(e.code==='KeyF'&&!e.repeat){
-        this.showFps=!this.showFps;   // F включает и выключает счётчик
+        this.showFps=!this.showFps; // F включает и выключает счётчик FPS
         this.fpsEl.style.display=this.showFps?'block':'none';
       }
     });
@@ -716,7 +852,7 @@ class Game{
       t.a=Math.atan2(h*T/2-y,w*T/2-x);return t;
     });
 
-    this.bullets=[];this.lasers=[];this.bonuses=[];this.bombs=[];this.shards=[];this.missiles=[];
+    this.bullets=[];this.lasers=[];this.bonuses=[];this.bombs=[];this.shards=[];this.missiles=[];this.rails=[];this.pellets=[];
     this.bt=0;this.ht=0;this.grace=null;this.stopAlarm();
     this.running=true;this.last=performance.now();
     msg.classList.add('hide');
@@ -779,6 +915,9 @@ class Game{
     this.lasers=this.lasers.filter(l=>!l.dead);
     this.missiles.forEach(m=>m.update(dt));
     this.missiles=this.missiles.filter(m=>!m.dead);
+    this.rails.forEach(r=>r.update(dt));
+    this.rails=this.rails.filter(r=>!r.dead);
+    this.pellets=this.pellets.filter(p=>{p.update(dt,this);return !p.dead;});
     if(!this.bombs.length)this.stopAlarm();
 
     if((this.bt+=dt)>=CFG.BONUS_EVERY){this.bt=0;this.spawnBonus();}
@@ -851,10 +990,26 @@ class Game{
         case 'missile':
           if(this.canPick(p,type))p.special=type;
           break;
-      }
+        case 'railgun':
+          if(this.canPick(p,type)){
+            p.special='railgun';
+            p.cd=3;
+            new Audio('sounds/loadrailgun.ogg').play().catch(()=>{});
+          }
+          break;
+        case 'shotgun':
+          if(this.canPick(p,type)){
+            p.special='shotgun';
+            new Audio('sounds/loadshotgun.ogg').play().catch(()=>{});
+          }
+          break;
+        case 'breach':
+          p.breach=7;
+          break;
+        }
     }
     canPick(p,type){
-      const WEAPON=['nuke','laser','missile'];
+      const WEAPON=['nuke','laser','missile','railgun','shotgun'];
       return !(WEAPON.includes(type)&&p.special);
     }
 
@@ -865,7 +1020,7 @@ class Game{
   }
   startAlarm(){
     if(!JOKES||this.alarm)return;
-    this.alarm=new Audio('alert1.mp3');
+    this.alarm=new Audio('sounds/alert1.mp3');
     this.alarm.loop=true;
     this.alarm.play().catch(()=>{});
   }
@@ -890,12 +1045,15 @@ class Game{
     this.tanks.forEach(t=>{
       t.draw(c);
       if(t.special==='laser')drawLaserPreview(t,this,c);
+      if(t.special==='railgun'&&t.cd<=0)drawRailPreview(t,this,c);
     });
     this.lasers.forEach(l=>l.draw(c));
     this.bullets.forEach(b=>b.draw(c));
+    this.pellets.forEach(p=>p.draw(c));
     this.bombs.forEach(b=>b.draw(c));
     this.shards.forEach(s=>s.draw(c));
     this.missiles.forEach(m=>m.draw(c));
+    this.rails.forEach(r=>r.draw(c));
 
     if(JOKES&&this.bombs.length&&Math.floor(performance.now()/300)%2){
       c.fillStyle='#ff1744';
@@ -1010,6 +1168,17 @@ function drawLaserPreview(t,g,c){
 function segDist(px,py,ax,ay,bx,by){
   const vx=bx-ax,vy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*vx+(py-ay)*vy)/(vx*vx+vy*vy||1)));
   return Math.hypot(px-(ax+vx*t),py-(ay+vy*t));
+}
+function drawRailPreview(t,g,c){
+  const T=g.T,W=g.map.w*T,H=g.map.h*T,ca=Math.cos(t.a),sa=Math.sin(t.a);
+  let L=Infinity;
+  if(ca>0)L=Math.min(L,(W-t.x)/ca);else if(ca<0)L=Math.min(L,-t.x/ca);
+  if(sa>0)L=Math.min(L,(H-t.y)/sa);else if(sa<0)L=Math.min(L,-t.y/sa);
+  const x0=t.x+ca*(t.R+4),y0=t.y+sa*(t.R+4);
+  c.save();
+  c.globalAlpha=0.35;c.strokeStyle='#ff1744';c.lineWidth=T*0.25;
+  c.beginPath();c.moveTo(x0,y0);c.lineTo(t.x+ca*L,t.y+sa*L);c.stroke();
+  c.restore();
 }
 
 // сохраняем при любом изменении в меню (события всплывают из select, input и цветов игроков)
