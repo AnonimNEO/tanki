@@ -392,15 +392,7 @@ class Tank{
     this.v=0;
     this.bomb=null;
     if(!JOKES||this.alarm)return;
-    new Audio('sounds/died1.mp3').play().catch(()=>{});
-  }
-
-  fireShotgun(g){
-    for(let i=0;i<15;i++){
-      const a=this.angle+(Math.random()-0.5)*Math.PI/2; // конус 90° перед дулом
-      g.pellets.push(new Pellet(this,Math.cos(a),Math.sin(a)));
-    }
-    this.special=null;
+    new Audio('died1.mp3').play().catch(()=>{});
   }
 
   shoot(){
@@ -410,16 +402,16 @@ class Tank{
       const k=this.special;this.special=null;
       if(k==='laser'){
         this.g.lasers.push(new Laser(this,this.g));
-        new Audio('sounds/laser.mp3').play().catch(()=>{});
+        new Audio('laser.mp3').play().catch(()=>{});
       }
       else if(k==='missile'){
         this.g.missiles.push(new Missile(this,this.g));
         this.cd=5;
-        if(JOKES)new Audio('sounds/missile1.mp3').play().catch(()=>{});
+        if(JOKES)new Audio('missile1.mp3').play().catch(()=>{});
       }
       else if(k==='railgun')this.g.rails.push(new RailShot(this,this.g));
       else if(k==='shotgun'){
-        new Audio('sounds/shotgun.mp3').play().catch(()=>{});
+        new Audio('shotgun.mp3').play().catch(()=>{});
         for(let i=0;i<20;i++){
           const a=this.a+(Math.random()-0.5)*Math.PI/2; // конус 90° перед дулом
           this.g.pellets.push(new Pellet(this,Math.cos(a),Math.sin(a)));
@@ -487,7 +479,6 @@ class Bomb{
     const s=CFG.BSPEED*owner.g.T/3;
     Object.assign(this,{owner,x,y,vx:dx*s,vy:dy*s,life:CFG.NUKE_LIFE,dead:false,
       R:CFG.BULLET_R*CFG.BOMB_SCALE});
-    this.r = Bullet.R * CFG.BOMB_SCALE;
   }
   update(dt,g){
     if((this.life-=dt)<=0)return this.explode(g);
@@ -503,7 +494,7 @@ class Bomb{
   explode(g){
     if(this.dead)return;
     this.dead=true;
-    new Audio('sounds/bomb1.mp3').play().catch(()=>{}); // звук один раз
+    new Audio('bomb1.mp3').play().catch(()=>{}); // звук один раз
     g.stopAlarm();
     const T=g.T;
     for(let k=0;k<CFG.NUKE_SHARDS;k++){
@@ -521,13 +512,6 @@ class Bomb{
 // === Осколок-треугольник ===
 class Shard{
   constructor(x,y,vx,vy,a,T){Object.assign(this,{x,y,vx,vy,a,T,life:CFG.SHARD_LIFE,dead:false});}
-  breakAt(x,y){
-    const i=Math.floor(x/this.T),j=Math.floor(y/this.T);
-    const k=this.crates.findIndex(c=>c.i===i&&c.j===j);
-    if(k<0)return false;
-    this.crates.splice(k,1);
-    return true;
-  }
   update(dt,g){
     if((this.life-=dt)<=0){this.dead=true;return;}
     const n=Math.max(1,Math.ceil(Math.hypot(this.vx,this.vy)*dt/(g.T*CFG.STEP))),sdt=dt/n;
@@ -631,7 +615,6 @@ class Missile{
     this.life=10;  // время жизни после выстрела (с)
     this.flown=0;  // пройденный путь
     this.dead=false;
-    this.cd=0;
     this.slow=0.1;  // оставшееся время замедления, секунды
   }
   canHit(t){
@@ -737,7 +720,7 @@ class RailShot{
     this.owner=owner;this.g=g;this.a=owner.a;
     this.x=owner.x+Math.cos(owner.a)*R0;
     this.y=owner.y+Math.sin(owner.a)*R0;
-    this.age=0;this.life=0.35;      // время жизни луча
+    this.age=0;this.life=0.35; // время жизни лазера
     this.thin=T*0.04;this.thick=T*0.28;
     this.len=0;this.dead=false;
     this.fire();
@@ -752,11 +735,10 @@ class RailShot{
       const px=this.x+c*d,py=this.y+s*d;
       if(g.map.breakAt(px,py))break; // внешняя стена или край карты
       for(const t of g.tanks){
-        //if(!t.alive||t===this.owner)continue;
         if(Math.hypot(t.x-px,t.y-py)<t.R+T*0.1)t.die();
       }
     }
-    const railSound = new Audio('sounds/railgun.ogg');
+    const railSound = new Audio('railgun.ogg');
     railSound.play().catch(()=>{});
     this.len=d;
   }
@@ -764,7 +746,7 @@ class RailShot{
     if((this.age+=dt)>=this.life)this.dead=true;
   }
   draw(c){
-    const k=Math.min(1,this.age/0.12);          // толщина растёт за 0.12 секунды
+    const k=Math.min(1,this.age/0.12); // толщина растёт за 0.12 секунды
     const w=this.thin+(this.thick-this.thin)*k;
     c.save();c.translate(this.x,this.y);c.rotate(this.a);
     c.fillStyle='rgba(120,220,255,0.9)';
@@ -820,6 +802,7 @@ class Game{
         this.fpsEl.style.display=this.showFps?'block':'none';
       }
     });
+    this.loopB=t=>this.loop(t);
   }
   countFps(el){
     this.frames++;this.fpsT+=el;
@@ -842,6 +825,12 @@ class Game{
     this.T=T;this.map.T=T;
     cv.width=w*T;cv.height=h*T;
 
+    this.wallCv=document.createElement('canvas');
+    this.wallCv.width=cv.width;this.wallCv.height=cv.height;
+    const wc=this.wallCv.getContext('2d');wc.fillStyle=this.opts.wall;
+    for(let j=0;j<this.map.h;j++)for(let i=0;i<this.map.w;i++)
+    for(const[x,y,w,h]of this.map.rects(i,j))wc.fillRect(x,y,w,h);
+
     // спавн: каждый следующий игрок стартует как можно дальше от уже стоящих (по проходам)
     const spots=this.map.spawnFar(this.players.length);
 
@@ -857,7 +846,7 @@ class Game{
     this.running=true;this.last=performance.now();
     msg.classList.add('hide');
     this.hud();
-    requestAnimationFrame(t=>this.loop(t));
+    requestAnimationFrame(this.loopB);
   }
   free(x,y,r,self){
     if(this.map.circleHit(x,y,r))return false;
@@ -865,7 +854,7 @@ class Game{
   }
   loop(now){
     if(!this.running)return;
-    requestAnimationFrame(t=>this.loop(t));
+    requestAnimationFrame(this.loopB);
     const el=now-this.last;
     const dt=Math.min(el/1000,0.05);this.last=now;
     if(!this.paused)this.update(dt);this.draw();
@@ -994,13 +983,13 @@ class Game{
           if(this.canPick(p,type)){
             p.special='railgun';
             p.cd=3;
-            new Audio('sounds/loadrailgun.ogg').play().catch(()=>{});
+            new Audio('loadrailgun.ogg').play().catch(()=>{});
           }
           break;
         case 'shotgun':
           if(this.canPick(p,type)){
             p.special='shotgun';
-            new Audio('sounds/loadshotgun.ogg').play().catch(()=>{});
+            new Audio('loadshotgun.ogg').play().catch(()=>{});
           }
           break;
         case 'breach':
@@ -1020,7 +1009,7 @@ class Game{
   }
   startAlarm(){
     if(!JOKES||this.alarm)return;
-    this.alarm=new Audio('sounds/alert1.mp3');
+    this.alarm=new Audio('alert1.mp3');
     this.alarm.loop=true;
     this.alarm.play().catch(()=>{});
   }
