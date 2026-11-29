@@ -76,6 +76,7 @@ const KEYS=[
   {u:'KeyI',d:'KeyK',l:'KeyJ',r:'KeyL',f:'KeyY'}];
 const COLORS=['#e74c3c','#3498db','#2ecc71','#f1c40f'];
 const BTYPES={hp:{c:'#e91e63',s:'+'},speed:{c:'#00bcd4',s:'»'},ammo:{c:'#ff9800',s:'•'},nuke:{c:'#ff0000',s:'Я'},laser:{c:'#e01b24',s:'Л',sq:true}};
+const WEAPON_BONUSES=new Set(['nuke','laser']);
 const rnd=n=>Math.floor(Math.random()*n);
 const norm=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -121,55 +122,111 @@ class GameMap{
     this.w=range(o.minW,o.maxW);
     this.h=range(o.minH,o.maxH);
     const{w,h}=this;
+    this.wv=Array.from({length:h},()=>Array(w-1).fill(false)); // стена между (x,y) и (x+1,y)
+    this.wh=Array.from({length:h-1},()=>Array(w).fill(false)); // стена между (x,y) и (x,y+1)
+    this.lr=Array.from({length:h},()=>Array(w).fill(0)); // вертикальные стороны клетки (макс. 1)
+    this.ud=Array.from({length:h},()=>Array(w).fill(0)); // горизонтальные стороны клетки (макс. 1)
+    for(let y=0;y<h;y++){this.lr[y][0]++;this.lr[y][w-1]++;}
+    for(let x=0;x<w;x++){this.ud[0][x]++;this.ud[h-1][x]++;}
+    this.grow();
+    this.addBoxes();
+    this.buildSides();
+  }
 
-    // 1. случайное остовное дерево (DFS) с предпочтением прямого направления: коридоры длиннее
-    const vis=Array.from({length:h},()=>Array(w).fill(false));
-    const wv=Array.from({length:h},()=>Array(w-1).fill(true)); // стена между (x,y) и (x+1,y)
-    const wh=Array.from({length:h-1},()=>Array(w).fill(true)); // стена между (x,y) и (x,y+1)
-    const sx=rnd(w),sy=rnd(h);
-    const st=[[sx,sy,0,0]];vis[sy][sx]=true;
-    while(st.length){
-      const[x,y,dx0,dy0]=st[st.length-1];
-      const nb=[[1,0],[-1,0],[0,1],[0,-1]]
-        .map(([dx,dy])=>[x+dx,y+dy,dx,dy])
-        .filter(([a,b])=>a>=0&&b>=0&&a<w&&b<h&&!vis[b][a]);
-      if(!nb.length){st.pop();continue;}
-      const straight=nb.find(n=>n[2]===dx0&&n[3]===dy0);
-      const[a,b,dx,dy]=straight&&Math.random()<0.5?straight:nb[rnd(nb.length)];
-      vis[b][a]=true;
-      if(dx!==0)wv[y][Math.min(x,a)]=false;else wh[Math.min(y,b)][x]=false;
-      st.push([a,b,dx,dy]);
+  setWall(t,x,y,on){
+    const d=on?1:-1;
+    if(t==='v'){this.wv[y][x]=on;this.lr[y][x]+=d;this.lr[y][x+1]+=d;}
+    else{this.wh[y][x]=on;this.ud[y][x]+=d;this.ud[y+1][x]+=d;}
+  }
+
+  canWall(t,x,y){
+    return t==='v'
+      ?!this.wv[y][x]&&!this.lr[y][x]&&!this.lr[y][x+1]
+      :!this.wh[y][x]&&!this.ud[y][x]&&!this.ud[y+1][x];
+  }
+
+  extends(t,x,y){ // продолжает ли стена уже существующую линию
+    return t==='v'?!!(this.wv[y-1]?.[x]||this.wv[y+1]?.[x])
+                  :!!(this.wh[y]?.[x-1]||this.wh[y]?.[x+1]);
+  }
+
+  attached(vx,vy){ // касается ли узел (вершину сетки) стены или периметра
+    if(vx===0||vy===0||vx===this.w||vy===this.h)return true;
+    return !!(this.wv[vy-1]?.[vx-1]||this.wv[vy]?.[vx-1]||this.wh[vy-1]?.[vx-1]||this.wh[vy-1]?.[vx]);
+  }
+
+  lone(t,x,y){ // отдельная стена, не связанная ни с одной другой
+    const ends=t==='v'?[[x+1,y],[x+1,y+1]]:[[x,y+1],[x+1,y+1]];
+    return ends.every(([vx,vy])=>!this.attached(vx,vy));
+  }
+
+  nbrs(x,y){
+    const{w,h}=this,r=[];
+    if(x<w-1&&!this.wv[y][x])r.push([x+1,y]);
+    if(x>0&&!this.wv[y][x-1])r.push([x-1,y]);
+    if(y<h-1&&!this.wh[y][x])r.push([x,y+1]);
+    if(y>0&&!this.wh[y-1][x])r.push([x,y-1]);
+    return r;
+  }
+
+  distFrom(src){ // BFS: расстояние до ближайшего источника
+    const{w,h}=this,d=Array.from({length:h},()=>Array(w).fill(-1)),q=[];
+    for(const[x,y]of src){d[y][x]=0;q.push([x,y]);}
+    for(let k=0;k<q.length;k++){
+      const[x,y]=q[k];
+      for(const[a,b]of this.nbrs(x,y))if(d[b][a]<0){d[b][a]=d[y][x]+1;q.push([a,b]);}
     }
+    return d;
+  }
 
-    // 2. счётчики стен по осям: на клетку не больше одной стены слева/справа (lr) и сверху/снизу (ud)
-    const lr=Array.from({length:h},()=>Array(w).fill(0));
-    const ud=Array.from({length:h},()=>Array(w).fill(0));
-    for(let x=0;x<w;x++){ud[0][x]++;ud[h-1][x]++;} // периметр сверху и снизу
-    for(let y=0;y<h;y++){lr[y][0]++;lr[y][w-1]++;} // периметр слева и справа
+  connected(){
+    return this.distFrom([[0,0]]).every(r=>r.every(v=>v>=0));
+  }
 
-    // 3. дополнительные рёбра: у края стен больше, продление линий предпочтительнее
-    const nearEdge=(x,y)=>x<=1||y<=1||x>=w-2||y>=h-2;
-    const cand=[];
-    for(let y=0;y<h;y++)for(let x=0;x<w-1;x++)if(wv[y][x])cand.push(['v',x,y]);
-    for(let y=0;y<h-1;y++)for(let x=0;x<w;x++)if(wh[y][x])cand.push(['h',x,y]);
+  grow(){
+    const{w,h}=this,cand=[];
+    for(let y=0;y<h;y++)for(let x=0;x<w-1;x++)cand.push(['v',x,y]);
+    for(let y=0;y<h-1;y++)for(let x=0;x<w;x++)cand.push(['h',x,y]);
     cand.sort(()=>Math.random()-.5);
+    const target=w*h*0.55;
+    let count=0;
     for(const[t,x,y]of cand){
-      const extend=t==='v'
-        ?(wv[y-1]?.[x]||wv[y+1]?.[x])
-        :(wh[y]?.[x-1]||wh[y]?.[x+1]);
-      let open=CFG.OPEN;
-      if(nearEdge(x,y))open*=0.25; // у края меньше проходов, значит больше стен
-      if(extend)open*=0.5;         // продолжаем существующую линию, а не строим ступеньку
-      if(t==='v'){
-        if(lr[y][x]||lr[y][x+1]||Math.random()<open){wv[y][x]=false;continue;}
-        lr[y][x]++;lr[y][x+1]++;
-      }else{
-        if(ud[y][x]||ud[y+1][x]||Math.random()<open){wh[y][x]=false;continue;}
-        ud[y][x]++;ud[y+1][x]++;
-      }
+      if(count>=target)break;
+      if(!this.canWall(t,x,y))continue;
+      const ext=this.extends(t,x,y);
+      const p=ext?0.85:(this.lone(t,x,y)?0.12:0.45);
+      if(Math.random()>=p)continue;
+      this.setWall(t,x,y,true);
+      if(!this.connected()){this.setWall(t,x,y,false);continue;}
+      count++;
     }
+  }
 
-    // 4. строки сторон клеток
+  addBoxes(){
+    const{w,h}=this,goal=Math.max(1,Math.round(w*h/50));
+    let placed=0;
+    for(let k=0;k<goal*4&&placed<goal;k++){
+      const bw=2+rnd(2),bh=2;
+      if(w<bw+3||h<bh+3)break;
+      const x0=1+rnd(w-bw-2),y0=1+rnd(h-bh-2);
+      const x1=x0+bw-1,y1=y0+bh-1;
+      const edges=[];
+      for(let x=x0;x<=x1;x++)edges.push(['h',x,y0-1],['h',x,y1]);
+      for(let y=y0;y<=y1;y++)edges.push(['v',x0-1,y],['v',x1,y]);
+      const gap=rnd(edges.length);
+      const walls=edges.filter((_,i)=>i!==gap);
+      const done=[];let ok=true;
+      for(const[t,x,y]of walls){
+        if(!this.canWall(t,x,y)){ok=false;break;}
+        this.setWall(t,x,y,true);done.push([t,x,y]);
+      }
+      if(ok&&this.connected()){placed++;continue;}
+      for(const[t,x,y]of done)this.setWall(t,x,y,false);
+    }
+  }
+
+  buildSides(){
+    const{w,h,wv,wh}=this;
     this.g=Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>{
       let s='';
       if(y===0)s+='n';else if(wh[y-1][x])s+='n';
@@ -180,7 +237,23 @@ class GameMap{
     }));
   }
 
-  rects(i,j){ // прямоугольники полосок клетки (пиксели)
+  spawnPoints(n,minD){
+    const{w,h}=this,pts=[[rnd(w),rnd(h)]];
+    while(pts.length<n){
+      const d=this.distFrom(pts),far=[];
+      let mx=0;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        if(d[y][x]>=minD)far.push([x,y]);
+        if(d[y][x]>mx)mx=d[y][x];
+      }
+      const pool=far.length?far:[];
+      if(!pool.length)for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[y][x]===mx)pool.push([x,y]);
+      pts.push(pool[rnd(pool.length)]);
+    }
+    return pts;
+  }
+
+  rects(i,j){
     const T=this.T,t=CFG.WALL_T*T,x=i*T,y=j*T,s=this.g[j][i],r=[];
     if(s.includes('n'))r.push([x,y,T,t]);
     if(s.includes('s'))r.push([x,y+T-t,T,t]);
@@ -189,7 +262,7 @@ class GameMap{
     return r;
   }
 
-    breakAt(x,y){ // ломает внутреннюю стену под точкой; true — точка на внешней стене или за картой
+  breakAt(x,y){ // ломает внутреннюю стену под точкой; true — точка на внешней стене или за картой
     const T=this.T,t=CFG.WALL_T*T,i=Math.floor(x/T),j=Math.floor(y/T),s=this.g[j]?.[i];
     if(s===undefined)return true;
     const bx=x-i*T,by=y-j*T;
@@ -227,7 +300,7 @@ class GameMap{
 // === Танк ===
 class Tank{
   constructor(g,x,y,color,ctrl,name){
-    Object.assign(this,{g,x,y,color,ctrl,name,a:0,v:0,hp:g.opts.hp,ammo:g.opts.ammo,boost:0,alive:true,fireWas:false,nukes:0,bomb:null});
+    Object.assign(this,{g,x,y,color,ctrl,name,a:0,v:0,hp:g.opts.hp,ammo:g.opts.ammo,boost:0,alive:true,fireWas:false,nukes:0,bomb:null,maxAmmo:g.opts.ammo,special:null});
   }
   get R(){return this.g.T/4;}
   update(dt){
@@ -276,9 +349,13 @@ class Tank{
   }
 
   shoot(){
-    if(this.laser){this.laser=false;this.g.lasers.push(new Laser(this,this.g));return;}
-    if(this.bomb&&!this.bomb.dead){this.bomb.explode(this.g);return;} // повторный выстрел взрывает бомбу
-    if(this.nukes>0){this.nukes--;this.bomb=this.g.launchBomb(this);return;}
+    if(this.bomb&&!this.bomb.dead){this.bomb.explode(this.g);return;}
+    if(this.special){
+      const k=this.special;this.special=null;
+      if(k==='laser')this.g.lasers.push(new Laser(this,this.g));
+      else this.bomb=this.g.launchBomb(this);
+      return;
+    }
     if(this.g.bullets.filter(b=>b.owner===this).length>=this.ammo)return;
     const c=Math.cos(this.a),s=Math.sin(this.a),o=this.R+4;
     this.g.bullets.push(new Bullet(this,this.x+c*o,this.y+s*o,c,s));
@@ -578,7 +655,6 @@ class Game{
     }
   }
 
-
   update(dt){
     this.tanks.forEach(t=>t.update(dt));
     this.bullets.forEach(b=>b.update(dt,this));
@@ -597,7 +673,7 @@ class Game{
     this.bonuses=this.bonuses.filter(b=>{
       b.life-=dt;
       const t=this.tanks.find(t=>t.alive&&Math.hypot(t.x-b.x,t.y-b.y)<this.T/2);
-      if(t){this.applyBonus(b,t);return false;}
+      if(t&&this.canPick(t,b.type)){this.applyBonus(t,b.type);return false;}
       return b.life>0;
     });
     if((this.ht-=dt)<=0){this.ht=0.2;this.hud();}
@@ -653,12 +729,18 @@ class Game{
       const[x,y]=free[rnd(free.length)];
       this.bonuses.push({x,y,type:types[rnd(types.length)],life:CFG.BONUS_LIFE});
     }
-    applyBonus(b,t){
-      if(b.type==='hp')t.hp+=1;
-      if(b.type==='speed')t.boost=CFG.BOOST;
-      if(b.type==='ammo')t.ammo+=1;
-      if(b.type==='nuke')t.nukes++;
-      if(b.type==='laser')t.laser=true;
+    applyBonus(p,type){
+      switch(type){
+        case 'hp':    p.hp=Math.min(p.hp+1,CFG.MAX_HP??5);break;
+        case 'speed': p.boost=(p.boost>0?p.boost:0)+5;break; // 5 секунд ускорения
+        case 'ammo':  p.ammo=Math.min(p.ammo+1,p.maxAmmo);break;
+        case 'nuke':
+        case 'laser': if(this.canPick(p,type))p.special=type;break;
+      }
+    }
+    canPick(p,type){
+      const WEAPON=['nuke','laser'];
+      return !(WEAPON.includes(type)&&p.special);
     }
 
   launchBomb(t){
@@ -678,22 +760,29 @@ class Game{
     c.fillStyle=this.opts.wall;
     for(let j=0;j<m.h;j++)for(let i=0;i<m.w;i++)
       for(const[x,y,w,h]of m.rects(i,j))c.fillRect(x,y,w,h);
+
     c.textAlign='center';c.textBaseline='middle';
     for(const b of this.bonuses){
-      const d=BTYPES[b.type];c.fillStyle=d.c;
-      if(d.sq)c.fillRect(b.x-T*0.25,b.y-T*0.25,T*0.5,T*0.5);
-      if(b.type==='nuke')c.fillRect(b.x-T*0.25,b.y-T*0.25,T*0.5,T*0.5);
+      const d=BTYPES[b.type];
+      c.fillStyle=d.c;
+      if(b.type==='nuke'||b.type==='laser')c.fillRect(b.x-T*0.25,b.y-T*0.25,T*0.5,T*0.5);
       else{c.beginPath();c.arc(b.x,b.y,T*0.25,0,7);c.fill();}
       c.fillStyle='#fff';c.font=`bold ${T*0.3}px Arial`;c.fillText(d.s,b.x,b.y);
     }
-    this.tanks.forEach(t=>{t.draw(c);if(t.laser)drawLaserPreview(t,this,c);});
+
+    this.tanks.forEach(t=>{
+      t.draw(c);
+      if(t.special==='laser')drawLaserPreview(t,this,c);
+    });
     this.lasers.forEach(l=>l.draw(c));
     this.bullets.forEach(b=>b.draw(c));
     this.bombs.forEach(b=>b.draw(c));
     this.shards.forEach(s=>s.draw(c));
+
     if(this.bombs.length&&Math.floor(performance.now()/300)%2){
-      c.fillStyle='#ff1744';c.font=`bold ${Math.min(cv.width/16,56)}px Arial`;
-      c.fillText('ЯДЕРНАЯ УГРОЗА! ДОГОВОРНЯЧКА МОЖЕТ И НЕ БЫТЬ',cv.width/2,cv.height/2);
+      c.fillStyle='#ff1744';
+      c.font=`bold ${Math.min(cv.width/16,56)}px Arial`;
+      c.fillText('ВНИМАНИЕ! ЯДЕРНАЯ УГРОЗА!',cv.width/2,cv.height/2);
     }
   }
 
