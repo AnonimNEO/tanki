@@ -41,6 +41,7 @@ select{font-size:15px;padding:2px}
 <script>
 
 // === Конфигурация ===
+const JOKES=true;
 const CFG = {
   MAXV: 3,          // базовая скорость танка (клеток в секунду)
   ACC: 3,           // ускорение танка при плавном движении
@@ -57,7 +58,7 @@ const CFG = {
   OPEN: 0.3,        // доля дополнительных проходов в стенах
   STEP: 0.1,        // шаг подсчёта движения в долях T (должен быть меньше WALL_T)
   NUKE_LIFE: 10,    // время до автоматического взрыва бомбы (с)
-  NUKE_SHARDS: 25,  // количество осколков при взрыве
+  NUKE_SHARDS: 18,  // количество осколков при взрыве
   SHARD_SPEED: 3.5, // скорость осколков (умножается на T)
   SHARD_LIFE: 2.5,  // время жизни осколка (с)
   BULLET_R: 4.5,    // радиус пули (px)
@@ -75,8 +76,8 @@ const KEYS=[
   {u:'ArrowUp',d:'ArrowDown',l:'ArrowLeft',r:'ArrowRight',f:'KeyM'},
   {u:'KeyI',d:'KeyK',l:'KeyJ',r:'KeyL',f:'KeyY'}];
 const COLORS=['#e74c3c','#3498db','#2ecc71','#f1c40f'];
-const BTYPES={hp:{c:'#e91e63',s:'+'},speed:{c:'#00bcd4',s:'»'},ammo:{c:'#ff9800',s:'•'},nuke:{c:'#ff0000',s:'Я'},laser:{c:'#e01b24',s:'Л',sq:true}};
-const WEAPON_BONUSES=new Set(['nuke','laser']);
+const BTYPES={hp:{c:'#e91e63',s:'+'},speed:{c:'#00bcd4',s:'»'},ammo:{c:'#ff9800',s:'•'},nuke:{c:'#ff0000',s:'Я'},laser:{c:'#e01b24',s:'Л',sq:true},missile:{c:'#e01b24',s:'Р'}};
+const WEAPON_BONUSES=new Set(['nuke','laser','missile']);
 const rnd=n=>Math.floor(Math.random()*n);
 const norm=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -236,23 +237,20 @@ class GameMap{
       return s;
     }));
   }
-
-  spawnPoints(n,minD){
+  spawnFar(n){
     const{w,h}=this,pts=[[rnd(w),rnd(h)]];
     while(pts.length<n){
-      const d=this.distFrom(pts),far=[];
-      let mx=0;
+      const d=this.distFrom(pts);
+      let best=-1,pool=[];
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-        if(d[y][x]>=minD)far.push([x,y]);
-        if(d[y][x]>mx)mx=d[y][x];
+        const v=d[y][x];
+        if(v>best){best=v;pool=[[x,y]];}
+        else if(v===best)pool.push([x,y]);
       }
-      const pool=far.length?far:[];
-      if(!pool.length)for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[y][x]===mx)pool.push([x,y]);
       pts.push(pool[rnd(pool.length)]);
     }
     return pts;
   }
-
   rects(i,j){
     const T=this.T,t=CFG.WALL_T*T,x=i*T,y=j*T,s=this.g[j][i],r=[];
     if(s.includes('n'))r.push([x,y,T,t]);
@@ -305,6 +303,7 @@ class Tank{
   get R(){return this.g.T/4;}
   update(dt){
     if(!this.alive)return;
+    if(this.cd>0)this.cd-=dt;
     const{g,ctrl}=this,inp=g.input,T=g.T,d=inp.down;
     let thr,fire;
     if(ctrl.mouse){
@@ -346,13 +345,24 @@ class Tank{
     this.hp=0;
     this.v=0;
     this.bomb=null;
+    if(!JOKES||this.alarm)return;
+    new Audio('died1.mp3').play().catch(()=>{});
   }
 
   shoot(){
+    if(this.cd>0)return; // после выстрела ракетой нельзя стрелять 5 секунд
     if(this.bomb&&!this.bomb.dead){this.bomb.explode(this.g);return;}
     if(this.special){
       const k=this.special;this.special=null;
-      if(k==='laser')this.g.lasers.push(new Laser(this,this.g));
+      if(k==='laser'){
+        this.g.lasers.push(new Laser(this,this.g));
+        new Audio('laser.mp3').play().catch(()=>{});
+      }
+      else if(k==='missile'){
+        this.g.missiles.push(new Missile(this,this.g));
+        this.cd=5;
+        if(JOKES)new Audio('missile1.mp3').play().catch(()=>{});
+      }
       else this.bomb=this.g.launchBomb(this);
       return;
     }
@@ -546,6 +556,118 @@ class Laser{
   }
 }
 
+class Missile{
+  constructor(owner,g){
+    const T=g.T;
+    this.owner=owner;this.g=g;
+    this.a=owner.a;
+    this.x=owner.x+Math.cos(owner.a)*(owner.R+4);
+    this.y=owner.y+Math.sin(owner.a)*(owner.R+4);
+    this.sp=T*3;  // скорость, пикселей в секунду
+    this.turn=3.5;  // скорость поворота, радиан в секунду
+    this.R=T*0.07; // размер
+    this.life=10; // время жизни после выстрела (с)
+    this.flown=0; // пройденный путь
+    this.dead=false;
+    this.cd=0;
+    this.slow=0.1;  // оставшееся время замедления, секунды
+  }
+  canHit(t){
+    // владелец уязвим только после того, как ракета отлетела на одну клетку
+    return t.alive&&(t!==this.owner||this.flown>=this.g.T);
+  }
+
+  pickTarget(){
+    let best=null,bd=Infinity;
+    for(const t of this.g.tanks){
+      if(!this.canHit(t))continue;
+      const d=Math.hypot(t.x-this.x,t.y-this.y);
+      if(d<bd){bd=d;best=t;}
+    }
+    return best;
+  }
+
+  clearTo(tx,ty){
+    // есть ли прямая видимость до точки без стен
+    const g=this.g,T=g.T,dx=tx-this.x,dy=ty-this.y;
+    const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/(T*0.2)));
+    for(let k=1;k<=n;k++){
+      if(g.map.circleHit(this.x+dx*k/n,this.y+dy*k/n,this.R))return false;
+    }
+    return true;
+  }
+
+  aimAt(t,dt){
+    // возвращает точку, к которой ракета должна лететь
+    const g=this.g,T=g.T;
+    if(this.clearTo(t.x,t.y)){this.navT=0;return[t.x,t.y];}
+
+    const tc=[Math.floor(t.x/T),Math.floor(t.y/T)],key=tc.join(',');
+    this.navT-=dt;
+    if(this.navT<=0||key!==this.fkey){
+      this.navT=0.15; // карту пересчитываем не чаще раза в 0.15 секунды
+      this.fkey=key;
+      this.field=g.map.distFrom([tc]);
+    }
+
+    const ci=Math.floor(this.x/T),cj=Math.floor(this.y/T),f=this.field;
+    if(!f[cj]||f[cj][ci]<0)return[t.x,t.y];
+
+    let best=[ci,cj],bv=f[cj][ci];
+    for(const[a,b]of g.map.nbrs(ci,cj)){
+      if(f[b][a]<bv){bv=f[b][a];best=[a,b];}
+    }
+    return[(best[0]+.5)*T,(best[1]+.5)*T];
+  }
+
+  update(dt){
+    const g=this.g,T=g.T;
+    if((this.life-=dt)<=0){this.dead=true;return;}
+    if(this.slow>0)this.slow-=dt;
+    if(this.flown>=3*T){
+      const t=this.pickTarget();
+      if(t){
+        const[ax,ay]=this.aimAt(t,dt);
+        const want=Math.atan2(ay-this.y,ax-this.x);
+        const step=this.turn*dt;
+        this.a+=Math.max(-step,Math.min(step,norm(want-this.a)));
+      }
+    }
+    const speed=this.sp*(this.slow>0?0.35:1);
+    const d=speed*dt,n=Math.max(1,Math.ceil(d/(T*CFG.STEP))),s=d/n;
+    for(let k=0;k<n;k++){
+      const nx=this.x+Math.cos(this.a)*s,ny=this.y+Math.sin(this.a)*s;
+      if(!g.map.circleHit(nx,ny,this.R)){
+        this.x=nx;this.y=ny;this.flown+=s;
+      }else{
+        const hx=g.map.circleHit(nx,this.y,this.R);
+        const hy=g.map.circleHit(this.x,ny,this.R);
+        let dx=Math.cos(this.a),dy=Math.sin(this.a);
+        if(hx||!hy)dx=-dx;
+        if(hy||!hx)dy=-dy;
+        this.a=Math.atan2(dy,dx);
+        this.slow=0.6;
+        return;
+      }
+      for(const t of g.tanks){
+        if(!this.canHit(t))continue;
+        if(Math.hypot(t.x-this.x,t.y-this.y)<t.R+this.R){
+          t.die();this.dead=true;return;
+        }
+      }
+    }
+  }
+  draw(c){
+    const r=this.R*1.6;
+    c.save();c.translate(this.x,this.y);c.rotate(this.a);
+    c.fillStyle=this.owner.color;
+    c.beginPath();
+    c.moveTo(r,0);c.lineTo(-r*0.7,-r*0.7);c.lineTo(-r*0.7,r*0.7);c.closePath();
+    c.fill();
+    c.restore();
+  }
+}
+
 // === Игра (матч из нескольких раундов) ===
 class Game{
   constructor(){
@@ -584,21 +706,8 @@ class Game{
     this.T=T;this.map.T=T;
     cv.width=w*T;cv.height=h*T;
 
-    // спавн: случайные клетки, но не ближе заданного расстояния друг к другу
-    const n=this.players.length;
-    const all=[];
-    for(let j=0;j<h;j++)for(let i=0;i<w;i++)all.push([i,j]);
-    let minD=Math.min(w,h)/3; // минимальное расстояние между танками в клетках
-    let spots=[];
-    do{
-      spots=[];
-      const cand=all.slice().sort(()=>Math.random()-.5);
-      for(const[i,j]of cand){
-        if(spots.length===n)break;
-        if(spots.every(([a,b])=>Math.hypot(a-i,b-j)>=minD))spots.push([i,j]);
-      }
-      minD*=0.9; // если места мало, немного ослабляем ограничение
-    }while(spots.length<n&&minD>0.5);
+    // спавн: каждый следующий игрок стартует как можно дальше от уже стоящих (по проходам)
+    const spots=this.map.spawnFar(this.players.length);
 
     this.tanks=this.players.map((p,i)=>{
       const x=(spots[i][0]+.5)*T,y=(spots[i][1]+.5)*T;
@@ -607,7 +716,8 @@ class Game{
       t.a=Math.atan2(h*T/2-y,w*T/2-x);return t;
     });
 
-    this.bullets=[];this.lasers=[];this.bonuses=[];this.bombs=[];this.shards=[];this.bt=0;this.ht=0;this.grace=null;this.stopAlarm();
+    this.bullets=[];this.lasers=[];this.bonuses=[];this.bombs=[];this.shards=[];this.missiles=[];
+    this.bt=0;this.ht=0;this.grace=null;this.stopAlarm();
     this.running=true;this.last=performance.now();
     msg.classList.add('hide');
     this.hud();
@@ -667,6 +777,8 @@ class Game{
     this.killTanksByShards();
     this.lasers.forEach(l=>l.update(dt));
     this.lasers=this.lasers.filter(l=>!l.dead);
+    this.missiles.forEach(m=>m.update(dt));
+    this.missiles=this.missiles.filter(m=>!m.dead);
     if(!this.bombs.length)this.stopAlarm();
 
     if((this.bt+=dt)>=CFG.BONUS_EVERY){this.bt=0;this.spawnBonus();}
@@ -732,14 +844,17 @@ class Game{
     applyBonus(p,type){
       switch(type){
         case 'hp':    p.hp=Math.min(p.hp+1,CFG.MAX_HP??5);break;
-        case 'speed': p.boost=(p.boost>0?p.boost:0)+5;break; // 5 секунд ускорения
+        case 'speed': p.boost=(p.boost>0?p.boost:0)+5;break;
         case 'ammo':  p.ammo=Math.min(p.ammo+1,p.maxAmmo);break;
         case 'nuke':
-        case 'laser': if(this.canPick(p,type))p.special=type;break;
+        case 'laser':
+        case 'missile':
+          if(this.canPick(p,type))p.special=type;
+          break;
       }
     }
     canPick(p,type){
-      const WEAPON=['nuke','laser'];
+      const WEAPON=['nuke','laser','missile'];
       return !(WEAPON.includes(type)&&p.special);
     }
 
@@ -749,8 +864,10 @@ class Game{
     this.bombs.push(b);this.startAlarm();return b;
   }
   startAlarm(){
-    if(this.alarm)return;
-    this.alarm=new Audio('alert1.mp3');this.alarm.loop=true;this.alarm.play().catch(()=>{});
+    if(!JOKES||this.alarm)return;
+    this.alarm=new Audio('alert1.mp3');
+    this.alarm.loop=true;
+    this.alarm.play().catch(()=>{});
   }
   stopAlarm(){if(this.alarm){this.alarm.pause();this.alarm=null;}}
 
@@ -778,11 +895,12 @@ class Game{
     this.bullets.forEach(b=>b.draw(c));
     this.bombs.forEach(b=>b.draw(c));
     this.shards.forEach(s=>s.draw(c));
+    this.missiles.forEach(m=>m.draw(c));
 
-    if(this.bombs.length&&Math.floor(performance.now()/300)%2){
+    if(JOKES&&this.bombs.length&&Math.floor(performance.now()/300)%2){
       c.fillStyle='#ff1744';
       c.font=`bold ${Math.min(cv.width/16,56)}px Arial`;
-      c.fillText('ВНИМАНИЕ! ЯДЕРНАЯ УГРОЗА!',cv.width/2,cv.height/2);
+      c.fillText('ВНИМАНИЕ! ЯДЕРНАЯ УГРОЗА',cv.width/2,cv.height/2);
     }
   }
 
