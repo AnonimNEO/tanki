@@ -1402,9 +1402,7 @@ menu.addEventListener('input',saveSettings);
 loadSettings();
 
 function resetSettings(){
-  applySettings(DEFAULTS,null,[],[]);
-  picked.splice(0,picked.length,...COLORS);
-  renderCols();
+  applySettings(DEFAULTS,null);
   saveSettings();
 }
 function drawLaserPreview(t,g,c){
@@ -1471,6 +1469,13 @@ document.getElementById('start').onclick=()=>{
 document.getElementById('again').onclick=()=>{
   over.classList.add('hide');menu.classList.remove('hide');
 };
+
+document.querySelectorAll('[data-seg="cnt"] button').forEach(b=>b.onclick=()=>{
+  cntInput.value=b.dataset.v;
+  setSeg('cnt',b.dataset.v);
+  renderTanks(readTanks());
+  saveSettings();
+});
 
 // === Ё: подтверждения выхода в меню ===
 const ask=document.getElementById('ask');
