@@ -118,6 +118,7 @@ button.on{background:#1d4ed8;border-color:#8fb4ff}
   <div class="bottom">
     <div class="seg" data-seg="mode">
       <button type="button" class="on" data-v="dm">Бой насмерть</button>
+      <button type="button" data-v="ctf">Захват флага</button>
     </div>
     <input type="hidden" id="mode" value="dm">
     <button id="start" type="button">СТАРТ</button>
@@ -378,7 +379,13 @@ class GameMap{
     for(let x=0;x<w;x++){this.ud[0][x]++;this.ud[h-1][x]++;}
     this.grow();
     this.addBoxes();
+    if(o.mode==='ctf')this.openWalls(0.3);
     this.buildSides();
+  }
+
+  openWalls(p){ // убирает часть внутренних стен; связность сохраняется, так как проходов становится только больше
+    for(let y=0;y<this.h;y++)for(let x=0;x<this.w-1;x++)if(this.wv[y][x]&&Math.random()<p)this.setWall('v',x,y,false);
+    for(let y=0;y<this.h-1;y++)for(let x=0;x<this.w;x++)if(this.wh[y][x]&&Math.random()<p)this.setWall('h',x,y,false);
   }
 
   setWall(t,x,y,on){
@@ -548,6 +555,9 @@ class Tank{
     Object.assign(this,{g,x,y,color,ctrl,name,a:0,v:0,hp:g.opts.hp,ammo:g.opts.ammo,boost:0,alive:true,fireWas:false,nukes:0,bomb:null,maxAmmo:g.opts.ammo,special:null});
   }
   get R(){return this.g.T/4;}
+
+  revive(){this.alive=true;this.hp=this.g.opts.hp;this.ammo=this.maxAmmo;this.v=0;this.special=null;this.bomb=null;}
+
   update(dt){
     if(!this.alive)return;
     if(this.cd>0)this.cd-=dt;
@@ -993,6 +1003,59 @@ class Pellet{
   draw(c){c.fillStyle=this.owner.color;c.beginPath();c.arc(this.x,this.y,2,0,7);c.fill();}
 }
 
+class Flag{
+  constructor(x,y,R){this.hx=x;this.hy=y;this.R=R;this.reset();}
+  reset(){this.x=this.hx;this.y=this.hy;this.carrier=null;this.timer=0;}
+  drop(x,y){this.x=x;this.y=y;this.carrier=null;this.timer=3;}
+  update(dt,tanks){
+    if(this.carrier&&!this.carrier.alive)this.drop(this.carrier.x,this.carrier.y);
+    if(this.carrier){this.x=this.carrier.x;this.y=this.carrier.y;return;}
+    if(this.timer>0&&(this.timer-=dt)<=0)this.reset();
+    const t=tanks.find(t=>t.alive&&Math.hypot(t.x-this.x,t.y-this.y)<this.R);
+    if(t)this.carrier=t;
+  }
+}
+class FlagMode{
+  constructor(g,colors){
+    const T=g.T,w=g.map.w,h=g.map.h,c=i=>(i+.5)*T;
+    const corners=[[c(0),c(0)],[c(w-1),c(h-1)],[c(w-1),c(0)],[c(0),c(h-1)]];
+    this.bases=colors.map((color,i)=>({x:corners[i][0],y:corners[i][1],R:T*0.5,color}));
+    this.flag=new Flag(c(Math.floor(w/2)),c(Math.floor(h/2)),T*0.35);
+  }
+    update(dt,tanks){
+    for(const t of tanks){
+      if(t.alive){t.dead=false;continue;}
+      if(!t.dead){
+        t.dead=true;t.respawnT=3;
+        if(this.flag.carrier===t)this.flag.drop(t.x,t.y);
+      }
+      if((t.respawnT-=dt)<=0){
+        const b=this.bases[t.idx];
+        t.x=b.x;t.y=b.y;t.revive();t.dead=false;
+      }
+    }
+    this.flag.update(dt,tanks);
+    const c=this.flag.carrier;
+    if(c){
+      const b=this.bases[c.idx];
+      if(Math.hypot(c.x-b.x,c.y-b.y)<b.R)return c;
+    }
+    return null;
+  }
+  draw(c){
+    this.bases.forEach(b=>{
+      c.save();c.globalAlpha=0.5;c.fillStyle=b.color;
+      c.beginPath();c.arc(b.x,b.y,b.R,0,Math.PI*2);c.fill();c.restore();
+    });
+    const f=this.flag;
+    c.save();
+    c.fillStyle='#fff';c.fillRect(f.x-1,f.y-f.R,2,f.R*2);
+    c.fillStyle='#ffd60a';
+    c.beginPath();c.moveTo(f.x,f.y-f.R);c.lineTo(f.x+f.R,f.y-f.R*0.6);c.lineTo(f.x,f.y-f.R*0.2);c.fill();
+    c.restore();
+  }
+}
+
 // === Игра (матч из нескольких раундов) ===
 class Game{
   constructor(){
@@ -1039,12 +1102,14 @@ class Game{
     for(const[x,y,w,h]of this.map.rects(i,j))wc.fillRect(x,y,w,h);
 
     // спавн: каждый следующий игрок стартует как можно дальше от уже стоящих (по проходам)
-    const spots=this.map.spawnFar(this.players.length);
-
+    const colors=this.players.map(p=>p.color);
+    this.ctf=this.opts.mode==='ctf'?new FlagMode(this,colors):null;
+    const spots=this.ctf?null:this.map.spawnFar(this.players.length);
     this.tanks=this.players.map((p,i)=>{
-      const x=(spots[i][0]+.5)*T,y=(spots[i][1]+.5)*T;
+      const x=this.ctf?this.ctf.bases[i].x:(spots[i][0]+.5)*T;
+      const y=this.ctf?this.ctf.bases[i].y:(spots[i][1]+.5)*T;
       const t=new Tank(this,x,y,p.color,p.ctrl,p.name);
-      t.label=p.label;t.labelColor=p.labelColor;
+      t.idx=i;t.label=p.label;t.labelColor=p.labelColor;
       t.a=Math.atan2(h*T/2-y,w*T/2-x);return t;
     });
 
@@ -1124,6 +1189,11 @@ class Game{
       return b.life>0;
     });
     if((this.ht-=dt)<=0){this.ht=0.2;this.hud();}
+    if(this.ctf){
+      const w=this.ctf.update(dt,this.tanks);
+      if(w)this.endRound(w);
+      return;
+    }
     const alive=this.tanks.filter(t=>t.alive);
     if(alive.length<=1){
       if(this.grace===null)this.grace=CFG.GRACE;
@@ -1243,6 +1313,7 @@ class Game{
       if(t.special==='laser')drawLaserPreview(t,this,c);
       if(t.special==='railgun'&&t.cd<=0)drawRailPreview(t,this,c);
     });
+    if(this.ctf)this.ctf.draw(c);
     this.lasers.forEach(l=>l.draw(c));
     this.bullets.forEach(b=>b.draw(c));
     this.pellets.forEach(p=>p.draw(c));
@@ -1269,14 +1340,16 @@ class Game{
 const game=new Game();
 const cnt=document.getElementById('cnt'),names=document.getElementById('names');
 const COOKIE_DAYS=3650;
-const SETTING_IDS=['cnt','tgt','hp','ammo','speed','smooth','floorColor','wallColor','bltime','minW','maxW','minH','maxH','names','jokes','music'];
-const DEFAULTS={cnt:3,tgt:3,hp:3,ammo:3,speed:1,smooth:0,floorColor:'#77767b',wallColor:'#5e5c64',bltime:5,minW:10,maxW:16,minH:10,maxH:16,names:0,jokes:1,music:0};
+const SETTING_IDS=['cnt','tgt','hp','ammo','speed','smooth','floorColor','wallColor','bltime','minW','maxW','minH','maxH','names','jokes','music','mode'];
+const DEFAULTS={cnt:3,tgt:3,hp:3,ammo:3,speed:1,smooth:0,floorColor:'#77767b',wallColor:'#5e5c64',bltime:5,minW:10,maxW:16,minH:10,maxH:16,names:0,jokes:1,music:0,mode:'dm'};
 
 function setSeg(seg,v){
   document.querySelectorAll(`[data-seg="${seg}"] button`).forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));
 }
-document.querySelectorAll('[data-seg="cnt"] button').forEach(b=>b.onclick=()=>{
-  cnt.value=b.dataset.v;setSeg('cnt',cnt.value);renderTanks(true);saveSettings();
+document.querySelectorAll('[data-seg="mode"] button').forEach(b=>b.onclick=()=>{
+  document.getElementById('mode').value=b.dataset.v;
+  setSeg('mode',b.dataset.v);
+  saveSettings();
 });
 
 // Поля-числа синхронизируются с ползунками
@@ -1370,6 +1443,7 @@ loadSettings();
 document.getElementById('start').onclick=()=>{
   const n=+cnt.value,target=+document.getElementById('tgt').value;
   const opts={
+    mode:document.getElementById('mode').value,
     hp:+document.getElementById('hp').value,
     ammo:+document.getElementById('ammo').value,
     speed:+document.getElementById('speed').value,
