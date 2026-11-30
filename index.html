@@ -12,37 +12,244 @@ small{color:#aaa;max-width:600px;text-align:center}
 select{font-size:15px;padding:2px}
 .nm{width:120px;font-size:14px;padding:2px}
 .sw{width:32px;height:26px;padding:0;border:none;cursor:pointer;vertical-align:middle}
-</style></head><body>
+button{background:#0b1d3a;border:2px solid #4d8dff;color:#e8f0ff;border-radius:0;padding:8px 16px;font-size:16px;cursor:pointer;font-family:inherit}
+button:hover{background:#13305c}
+button.on{background:#1d4ed8;border-color:#8fb4ff}
+#menu{justify-content:flex-start;overflow-y:auto;padding:16px;box-sizing:border-box}
+#menu h1{margin:4px 0 0}
+.grid{display:flex;flex-direction:column;gap:12px;width:100%;max-width:680px}
+.panel{background:#0a1a33;border:2px solid #2f6bd6;padding:12px;box-sizing:border-box}
+.panel h3{margin:0 0 8px;font-size:16px;color:#8fb4ff;font-weight:normal;text-transform:uppercase;letter-spacing:1px}
+.seg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.seg button{min-width:56px}
+.row{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:14px}
+.row label{width:210px;flex-shrink:0}
+.row input[type=range]{flex:1;accent-color:#4d8dff;min-width:80px}
+.tx{width:64px;background:#0b1d3a;color:#eee;border:2px solid #4d8dff;border-radius:0;padding:4px;font-size:14px;text-align:center}
+.params{display:grid;grid-template-columns:1fr;gap:0 16px}
+.sw{width:44px;height:32px;padding:0;border:2px solid #4d8dff;border-radius:0;cursor:pointer;background:none}
+.bottom{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%;max-width:680px;padding-left:0}
+#start{width:240px;height:70px;font-size:26px;font-weight:bold;letter-spacing:2px;border-width:3px;border-color:#8fb4ff;background:#1d4ed8}
+#start:hover{background:#2563eb}
+#reset{width:100%;max-width:680px;background:#1a0f14;border-color:#a33b4f}
+#menu small{max-width:680px;line-height:1.5;color:#9fb3d1}
+@media(min-width:900px){.params{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){
+  .row{flex-wrap:wrap}
+  .row label{width:100%}
+  .row input[type=range]{width:100%;flex:none}
+  .tx{width:80px}
+  #start{width:100%}
+}
+.panel{min-width:0;width:100%}
+.params{grid-template-columns:minmax(0,1fr)}
+.params>div{min-width:0}
+@media(min-width:900px){.params{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.row{flex-wrap:wrap}
+.row label{width:auto;flex:1 1 150px;min-width:0}
+.row input[type=range]{flex:1 1 120px;min-width:0}
+.row .tx,.row .sw{flex:0 0 auto}
+@media(max-width:600px){.row label{flex:1 1 100%}.row input[type=range]{flex:1 1 100%}}
+.grid{max-width:min(1100px,96vw)}
+.bottom{max-width:min(1100px,96vw)}
+#reset{max-width:min(1100px,96vw)}
+#menu small{max-width:min(1100px,96vw)}
+.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px 24px}
+.params>div{min-width:0}
+.row{flex-wrap:nowrap;min-width:0}
+.row label{flex:0 1 auto;width:auto;min-width:90px;max-width:45%}
+.row input[type=range]{flex:1 1 0;width:auto;min-width:60px}
+.row .tx,.row .sw{flex:0 0 auto}
+@media(max-width:600px){
+  .row{flex-wrap:wrap}
+  .row label{max-width:none;flex:1 1 100%}
+  .row input[type=range]{flex:1 1 120px}
+}
+.row .nm{flex:1 1 120px;min-width:0;background:#0b1d3a;color:#eee;border:2px solid #4d8dff;border-radius:0;padding:4px;font-size:14px}
+.ctl{display:flex;gap:2px;flex:0 0 auto}
+.cb{padding:4px 6px;font-size:12px;min-width:0;user-select:none;touch-action:none}
+</style></head>
+<body>
 <div id="menu" class="ov">
   <h1>Танки</h1>
-  <label>Игроков: <select id="cnt"><option>2</option><option selected>3</option><option>4</option></select></label>
-  <label>Очков до победы: <select id="tgt"><option>1</option><option selected>3</option><option>5</option><option>10</option></select></label>
-  <label>Здоровье танков: <select id="hp"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>7</option><option>10</option></select></label>
-  <label>Патронов на танк: <select id="ammo"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
-  <label>Скорость танков: <select id="speed"><option value="0.75">медленно</option><option value="1" selected>обычно</option><option value="1.25">быстро</option><option value="1.5">очень быстро</option></select></label>
-  <label>Плавное ускорение и торможение: <select id="smooth"><option value="0" selected>выключено</option><option value="1">включено</option></select></label>
-  <label>Цвет пола: <input type="color" id="floorColor" value="#77767b"></label>
-  <label>Цвет стен: <input type="color" id="wallColor" value="#5e5c64"></label>
-  <label>Время жизни пули: <select id="bltime"><option>1</option><option>2</option><option>3</option><option selected>5</option><option>8</option><option>10</option><option>15</option></select> с</label>
-  <label>Ширина карты: от <select id="minW"></select> до <select id="maxW"></select></label>
-  <label>Длина карты: от <select id="minH"></select> до <select id="maxH"></select></label>
-  <label>Имена игроков над танками: <select id="names"><option value="0" selected>выключено</option><option value="1">включено</option></select></label>
-  <div id="cols"></div>
-  <button id="start">Старт</button>
-  <button id="reset">Сбросить настройки</button>
-  <small>2 игрока: WASD + Q и стрелки + M · 3 игрока: WASD + Q, стрелки + M, мышь (ЛКМ огонь, ПКМ движение) · 4 игрока: WASD + Q, IJKL + Y, стрелки + M, мышь<br>Ё во время игры — выход в меню.</small>
+
+  <div class="grid">
+    <div class="panel">
+      <h3>Количество игроков</h3>
+      <div class="seg" data-seg="cnt">
+        <button type="button" data-v="2">2</button>
+        <button type="button" class="on" data-v="3">3</button>
+        <button type="button" data-v="4">4</button>
+      </div>
+      <input type="hidden" id="cnt" value="3">
+    </div>
+
+    <div class="panel">
+      <h3>Танки</h3>
+      <div id="tankList"></div>
+    </div>
+
+    <div class="panel params">
+      <div>
+        <h3>Правила</h3>
+        <div class="row"><label>Очков до победы</label><input type="range" id="tgt" min="1" max="10" value="3"><input type="number" class="tx" data-for="tgt" min="1" max="10" value="3"></div>
+        <div class="row"><label>Здоровье танков</label><input type="range" id="hp" min="1" max="10" value="3"><input type="number" class="tx" data-for="hp" min="1" max="10" value="3"></div>
+        <div class="row"><label>Патронов на танк</label><input type="range" id="ammo" min="1" max="5" value="3"><input type="number" class="tx" data-for="ammo" min="1" max="5" value="3"></div>
+        <div class="row"><label>Скорость танков</label><input type="range" id="speed" min="0.75" max="1.5" step="0.05" value="1"><input type="number" class="tx" data-for="speed" min="0.75" max="1.5" step="0.05" value="1"></div>
+        <div class="row"><label>Время жизни пули (сек)</label><input type="range" id="bltime" min="1" max="15" value="5"><input type="number" class="tx" data-for="bltime" min="1" max="15" value="5"></div>
+        <div class="row"><label>Имена над танками</label><input type="range" id="names" min="0" max="1" value="0"><input type="number" class="tx" data-for="names" min="0" max="1" value="0"></div>
+        <div class="row"><label>Плавное ускорение</label><input type="range" id="smooth" min="0" max="1" value="0"><input type="number" class="tx" data-for="smooth" min="0" max="1" value="0"></div>
+        <div class="row"><label>Шутки (доп звуки)</label><input type="range" id="jokes" min="0" max="1" value="1"><input type="number" class="tx" data-for="jokes" min="0" max="1" value="1"></div>
+        <div class="row"><label>Фоновая музыка</label><input type="range" id="music" min="0" max="1" value="0"><input type="number" class="tx" data-for="music" min="0" max="1" value="0"></div>
+      </div>
+      <div>
+        <h3>Карта</h3>
+        <div class="row"><label>Ширина: минимум</label><input type="range" id="minW" min="5" max="24" value="10"><input type="number" class="tx" data-for="minW" min="5" max="24" value="10"></div>
+        <div class="row"><label>Ширина: максимум</label><input type="range" id="maxW" min="5" max="24" value="16"><input type="number" class="tx" data-for="maxW" min="5" max="24" value="16"></div>
+        <div class="row"><label>Длина: минимум</label><input type="range" id="minH" min="5" max="24" value="10"><input type="number" class="tx" data-for="minH" min="5" max="24" value="10"></div>
+        <div class="row"><label>Длина: максимум</label><input type="range" id="maxH" min="5" max="24" value="16"><input type="number" class="tx" data-for="maxH" min="5" max="24" value="16"></div>
+        <h3 style="margin-top:12px">Оформление</h3>
+        <div class="row"><label>Цвет пола</label><input type="color" id="floorColor" value="#77767b" class="sw"></div>
+        <div class="row"><label>Цвет стен</label><input type="color" id="wallColor" value="#5e5c64" class="sw"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="seg" data-seg="mode">
+      <button type="button" class="on" data-v="dm">Бой насмерть</button>
+    </div>
+    <input type="hidden" id="mode" value="dm">
+    <button id="start" type="button">СТАРТ</button>
+  </div>
+
+  <button id="reset" type="button">Сбросить настройки</button>
+
+  <small>Ё во время игры — выход в меню. Esc - выход из полножкранного режима<br>F - вкл/выкл счётчик FPS</small>
 </div>
+<div id="confirm" class="ov hide" style="z-index:12"><h2>Сбросить настройки?</h2><p>Все параметры вернутся к значениям по умолчанию.</p><div style="display:flex;gap:12px"><button id="cfYes" type="button">Да</button><button id="cfNo" type="button">Нет</button></div></div>
 <div id="over" class="ov hide"><h2 id="win"></h2><p id="fin"></p><button id="again">В меню</button></div>
 <div id="ask" class="ov hide" style="z-index:10"><h2>Выйти в меню?</h2><p>Текущая партия будет потеряна.</p><div style="display:flex;gap:12px"><button id="askYes">Да</button><button id="askNo">Нет</button></div></div>
 <div id="msg" class="hide"></div>
 <div id="hud"></div>
 <canvas id="cv"></canvas>
-<button id="fs" style="position:fixed;right:10px;bottom:10px;z-index:5;padding:6px 12px;font-size:14px">На весь экран</button>
+<button id="fs" style="position:fixed;right:10px;bottom:10px;z-index:5;padding:6px 12px;font-size:14px">🖥️</button>
+
 <script>
+// Танки: количество, цвет и ник
+const TANK_COLORS=['#e74c3c','#3498db','#2ecc71','#f1c40f'];
+const cntInput=document.getElementById('cnt');
+
+const CTL_NAMES=['WASD','IJKL','Стрелки','Мышь'];
+const DEFAULT_CTL={2:[0,2],3:[0,2,3],4:[0,1,2,3]};
+
+function readTanks(){
+  return [...document.querySelectorAll('.tank-row')].map(r=>({
+    c:r.querySelector('.sw').value,
+    n:r.querySelector('.nm').value.trim(),
+    k:+r.querySelector('.ctl').dataset.ctl}));
+}
+function renderTanks(keep){
+  const box=document.getElementById('tankList');
+  const old=Array.isArray(keep)?keep:(keep?readTanks():[]);
+  const n=+cntInput.value;
+  const defs=DEFAULT_CTL[n];
+  box.innerHTML='';
+  for(let i=0;i<n;i++){
+    const row=document.createElement('div');
+    row.className='row tank-row';
+    const lab=document.createElement('label');
+    lab.textContent='Танк '+(i+1);
+    const col=document.createElement('input');
+    col.type='color';col.className='sw';
+    col.value=old[i]?.c??TANK_COLORS[i];
+    const nm=document.createElement('input');
+    nm.type='text';nm.className='nm';nm.maxLength=12;
+    nm.value=old[i]?.n??('Игрок '+(i+1));
+    const ctl=document.createElement('div');
+    ctl.className='ctl';
+    ctl.dataset.ctl=old[i]?.k??defs[i];
+    for(let k=0;k<4;k++){
+      const b=document.createElement('button');
+      b.type='button';b.className='cb';b.dataset.k=k;b.textContent=CTL_NAMES[k];
+      ctl.appendChild(b);
+    }
+    row.append(lab,col,nm,ctl);
+    box.appendChild(row);
+  }
+  fixCtl();
+  paintCtl();
+}
+// Если управление повторилось (например, после смены количества игроков), назначаем свободное
+function fixCtl(){
+  const used=new Set(),dup=[];
+  document.querySelectorAll('.tank-row .ctl').forEach(c=>{
+    const k=+c.dataset.ctl;
+    if(used.has(k))dup.push(c);else used.add(k);
+  });
+  dup.forEach(c=>{
+    const free=[0,1,2,3].find(k=>!used.has(k));
+    c.dataset.ctl=free;used.add(free);
+  });
+}
+function paintCtl(){
+  document.querySelectorAll('.tank-row .ctl').forEach(c=>{
+    const k=+c.dataset.ctl;
+    c.querySelectorAll('.cb').forEach(b=>b.classList.toggle('on',+b.dataset.k===k));
+  });
+}
+// Назначить управление строке; если оно занято, оба меняются местами
+function setCtl(ctlEl,k){
+  const cur=+ctlEl.dataset.ctl;
+  if(cur===k)return;
+  document.querySelectorAll('.tank-row .ctl').forEach(o=>{
+    if(o!==ctlEl&&+o.dataset.ctl===k)o.dataset.ctl=cur;
+  });
+  ctlEl.dataset.ctl=k;
+  paintCtl();
+  saveSettings();
+}
+// Перетаскивание по кнопкам управления одной строки
+let ctlDrag=null;
+const tankListEl=document.getElementById('tankList');
+tankListEl.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.cb');
+  if(!b)return;
+  e.preventDefault();
+  ctlDrag=b.closest('.ctl');
+  setCtl(ctlDrag,+b.dataset.k);
+});
+addEventListener('pointermove',e=>{
+  if(!ctlDrag)return;
+  const b=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('.cb');
+  if(b&&b.closest('.ctl')===ctlDrag)setCtl(ctlDrag,+b.dataset.k);
+});
+addEventListener('pointerup',()=>ctlDrag=null);
+addEventListener('pointercancel',()=>ctlDrag=null);
+
+// Сброс с подтверждением
+const confirmEl=document.getElementById('confirm');
+document.getElementById('reset').addEventListener('click',()=>confirmEl.classList.remove('hide'));
+document.getElementById('cfNo').addEventListener('click',()=>confirmEl.classList.add('hide'));
+document.getElementById('cfYes').addEventListener('click',()=>{
+  document.querySelectorAll('#menu input[type=range]').forEach(r=>r.value=r.defaultValue);
+  document.querySelectorAll('#menu input[data-for]').forEach(t=>t.value=document.getElementById(t.dataset.for).value);
+  document.getElementById('floorColor').value='#77767b';
+  document.getElementById('wallColor').value='#5e5c64';
+  cntInput.value='3';
+  document.getElementById('mode').value='dm';
+  document.querySelectorAll('.seg').forEach(seg=>{
+    const cur=document.getElementById(seg.dataset.seg).value;
+    seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===cur));
+  });
+  renderTanks(false);
+  if(typeof saveSettings==='function')saveSettings();
+  confirmEl.classList.add('hide');
+});
 
 // === Конфигурация ===
-const JOKES=true;
-const MUSIC=false;
+let JOKES=true;
+let MUSIC=false;
 const CFG = {
   MAXV: 3,          // базовая скорость танка (клеток в секунду)
   ACC: 3,           // ускорение танка при плавном движении
@@ -112,7 +319,7 @@ class Input{
       if(e.button===2)this.mouse.r=false;
     });
     // если курсор покинул окно, кнопки могли не отпуститься
-    document.addEventListener('mouseleave',()=>{this.mouse.l=this.mouse.r=false;});
+    document.addEventListener('mouseout',e=>{if(!e.relatedTarget){this.mouse.l=this.mouse.r=false;}});
   }
 }
 
@@ -1060,49 +1267,33 @@ class Game{
 
 // === Меню ===
 const game=new Game();
-const cols=document.getElementById('cols'),cnt=document.getElementById('cnt');
-const picked=[...COLORS];
-const nameTxt=[],nameCol=[];
-function renderCols(){
-  const n=+cnt.value,on=document.getElementById('names').value==='1';cols.innerHTML='';
-  for(let i=0;i<n;i++){
-    const l=document.createElement('label');l.style.margin='6px';
-    l.innerHTML=`Игрок ${i+1} <input type="color" value="${picked[i]}">`;
-    l.querySelector('input').oninput=e=>picked[i]=e.target.value;
-    cols.appendChild(l);
-    if(on){
-      const t=document.createElement('input');
-      t.type='text';t.maxLength=16;t.className='nm';t.placeholder=`Игрок ${i+1}`;t.value=nameTxt[i]||'';
-      const c=document.createElement('input');
-      c.type='color';c.className='sw';c.title='Цвет текста';c.value=nameCol[i]||'#ffffff';
-      t.oninput=()=>{nameTxt[i]=t.value;saveSettings();};
-      c.oninput=()=>{nameCol[i]=c.value;saveSettings();};
-      cols.append(t,c);
-    }
-  }
-}
-cnt.onchange=renderCols;renderCols();
-document.getElementById('names').onchange=renderCols;
+const cnt=document.getElementById('cnt'),names=document.getElementById('names');
+const COOKIE_DAYS=3650;
+const SETTING_IDS=['cnt','tgt','hp','ammo','speed','smooth','floorColor','wallColor','bltime','minW','maxW','minH','maxH','names','jokes','music'];
+const DEFAULTS={cnt:3,tgt:3,hp:3,ammo:3,speed:1,smooth:0,floorColor:'#77767b',wallColor:'#5e5c64',bltime:5,minW:10,maxW:16,minH:10,maxH:16,names:0,jokes:1,music:0};
 
-// Размеры карты, минимум не может превышать максимум
-const SIZES=Array.from({length:20},(_,i)=>i+5);
-function fillSizes(id,val){
-  const s=document.getElementById(id);
-  s.innerHTML=SIZES.map(v=>`<option${v===val?' selected':''}>${v}</option>`).join('');
+function setSeg(seg,v){
+  document.querySelectorAll(`[data-seg="${seg}"] button`).forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));
 }
-fillSizes('minW',7);fillSizes('maxW',16);fillSizes('minH',7);fillSizes('maxH',16);
+document.querySelectorAll('[data-seg="cnt"] button').forEach(b=>b.onclick=()=>{
+  cnt.value=b.dataset.v;setSeg('cnt',cnt.value);renderTanks(true);saveSettings();
+});
+
+// Поля-числа синхронизируются с ползунками
+document.querySelectorAll('input[data-for]').forEach(t=>{
+  const r=document.getElementById(t.dataset.for);
+  t.oninput=()=>{r.value=t.value;saveSettings();};
+  r.oninput=()=>{t.value=r.value;};
+});
+// Минимум не может быть больше максимума
 function linkRange(minId,maxId){
   const mn=document.getElementById(minId),mx=document.getElementById(maxId);
-  mn.onchange=()=>{if(+mx.value<+mn.value)mx.value=mn.value;};
-  mx.onchange=()=>{if(+mn.value>+mx.value)mn.value=mx.value;};
+  mn.oninput=()=>{if(+mx.value<+mn.value){mx.value=mn.value;mx.dispatchEvent(new Event('input'));}};
+  mx.oninput=()=>{if(+mn.value>+mx.value){mn.value=mx.value;mn.dispatchEvent(new Event('input'));}};
 }
 linkRange('minW','maxW');linkRange('minH','maxH');
 
 // === Сохранение настроек в cookie ===
-const SETTING_IDS=['cnt','tgt','hp','ammo','speed','smooth','floorColor','wallColor','bltime','minW','maxW','minH','maxH','names'];
-const DEFAULTS={cnt:3,tgt:3,hp:3,ammo:3,speed:1,smooth:0,floorColor:'#77767b',wallColor:'#5e5c64',bltime:5,minW:7,maxW:16,minH:7,maxH:16,names:0};
-const COOKIE_DAYS=3650;
-
 function setCookie(name,val){
   document.cookie=`${encodeURIComponent(name)}=${encodeURIComponent(val)};max-age=${COOKIE_DAYS*86400};path=/;SameSite=Lax`;
 }
@@ -1112,32 +1303,31 @@ function getCookie(name){
 }
 function saveSettings(){
   SETTING_IDS.forEach(id=>setCookie('t_'+id,document.getElementById(id).value));
-  setCookie('t_colors',picked.join(','));
-  setCookie('t_nameTxt',JSON.stringify(nameTxt));
-  setCookie('t_nameCol',JSON.stringify(nameCol));
+  setCookie('t_tanks',JSON.stringify(readTanks()));
 }
-function applySettings(values,colors,names,nameColors){
+function applySettings(values,tanks){
   for(const id of SETTING_IDS){
-    const el=document.getElementById(id);
     const v=values[id];
-    if(v===undefined||v===null)continue;
-    if(el.tagName==='SELECT'){
-      if([...el.options].some(o=>o.value===String(v)))el.value=String(v);
-    }else el.value=String(v);
+    if(v!==undefined&&v!==null)document.getElementById(id).value=String(v);
   }
-  if(colors)colors.forEach((c,i)=>{if(/^#[0-9a-f]{6}$/i.test(c))picked[i]=c;});
-  nameTxt.splice(0,nameTxt.length,...(names||[]));
-  nameCol.splice(0,nameCol.length,...(nameColors||[]));
-  renderCols();
+  document.querySelectorAll('input[data-for]').forEach(t=>t.value=document.getElementById(t.dataset.for).value);
+  setSeg('cnt',cnt.value);
+  renderTanks(tanks||false);
 }
 function loadSettings(){
   const values={};
   SETTING_IDS.forEach(id=>{const v=getCookie('t_'+id);if(v!==null)values[id]=v;});
-  const colors=getCookie('t_colors');
-  const names=JSON.parse(getCookie('t_nameTxt')||'[]');
-  const nameColors=JSON.parse(getCookie('t_nameCol')||'[]');
-  applySettings(values,colors?colors.split(','):null,names,nameColors);
+  let tanks=null;
+  try{tanks=JSON.parse(getCookie('t_tanks')||'null');}catch(e){}
+  applySettings(values,tanks);
 }
+
+// Сохраняем при любом изменении в меню
+menu.addEventListener('change',saveSettings);
+menu.addEventListener('input',saveSettings);
+
+loadSettings();
+
 function resetSettings(){
   applySettings(DEFAULTS,null,[],[]);
   picked.splice(0,picked.length,...COLORS);
@@ -1178,35 +1368,30 @@ document.getElementById('reset').onclick=resetSettings;
 loadSettings();
 
 document.getElementById('start').onclick=()=>{
- const n=+cnt.value,target=+document.getElementById('tgt').value;
- const opts={
-   hp:+document.getElementById('hp').value,
-   ammo:+document.getElementById('ammo').value,
-   speed:+document.getElementById('speed').value,
-   bulletLife:+document.getElementById('bltime').value,
-   minW:+document.getElementById('minW').value,
-   maxW:+document.getElementById('maxW').value,
-   minH:+document.getElementById('minH').value,
-   maxH:+document.getElementById('maxH').value,
-   smooth:document.getElementById('smooth').value==='1',
-   floor:document.getElementById('floorColor').value,
-   wall:document.getElementById('wallColor').value};
- // WASD+Q, стрелки+M, IJKL+Y, мышь (ЛКМ огонь, ПКМ движение)
- const WASD=KEYS[0],ARROWS=KEYS[1],IJKL=KEYS[2],MOUSE={mouse:true};
- const layouts={2:[WASD,ARROWS],3:[WASD,ARROWS,MOUSE],4:[WASD,IJKL,ARROWS,MOUSE]};
- const names=document.getElementById('names').value==='1';
- const players=layouts[n].map((ctrl,i)=>{
-   const custom=names?(nameTxt[i]||'').trim():'';
-   const title=custom||`Игрок ${i+1}`;
-   return{
-     name:title,
-     color:picked[i],
-     ctrl,
-     label:names?title:null,
-     labelColor:nameCol[i]||'#ffffff'};
- });
- menu.classList.add('hide');
- game.start(players,target,opts);
+  const n=+cnt.value,target=+document.getElementById('tgt').value;
+  const opts={
+    hp:+document.getElementById('hp').value,
+    ammo:+document.getElementById('ammo').value,
+    speed:+document.getElementById('speed').value,
+    bulletLife:+document.getElementById('bltime').value,
+    minW:+document.getElementById('minW').value,
+    maxW:+document.getElementById('maxW').value,
+    minH:+document.getElementById('minH').value,
+    maxH:+document.getElementById('maxH').value,
+    smooth:document.getElementById('smooth').value==='1',
+    floor:document.getElementById('floorColor').value,
+    wall:document.getElementById('wallColor').value};
+  const KEYSETS=[KEYS[0],KEYS[2],KEYS[1],{mouse:true}];
+  const showNames=names.value==='1';
+  const players=[...document.querySelectorAll('.tank-row')].map((row,i)=>{
+    const k=+row.querySelector('.ctl').dataset.ctl;
+    const title=row.querySelector('.nm').value.trim()||`Игрок ${i+1}`;
+    return{name:title,color:row.querySelector('.sw').value,ctrl:KEYSETS[k],label:showNames?title:null,labelColor:'#ffffff'};
+  });
+  JOKES=document.getElementById('jokes').value==='1';
+  MUSIC=document.getElementById('music').value==='1';
+  menu.classList.add('hide');
+  game.start(players,target,opts);
 };
 
 document.getElementById('again').onclick=()=>{
@@ -1230,8 +1415,5 @@ fsBtn.onclick=()=>{
   if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
   else document.exitFullscreen();
 };
-document.addEventListener('fullscreenchange',()=>{
-  fsBtn.textContent=document.fullscreenElement?'Выйти из полного экрана':'На весь экран';
-});
 </script>
 </body></html>
