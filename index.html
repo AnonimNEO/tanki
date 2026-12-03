@@ -71,7 +71,7 @@ button.on{background:#1d4ed8;border-color:#8fb4ff}
 </style></head>
 <body>
 <div id="menu" class="ov">
-  <h1>Танки v0.12.0 Beta</h1>
+  <h1>Танки v0.13.0 Beta</h1>
 
   <div class="grid">
     <div class="panel">
@@ -111,6 +111,8 @@ button.on{background:#1d4ed8;border-color:#8fb4ff}
         <h3 style="margin-top:12px">Оформление</h3>
         <div class="row"><label>Цвет пола</label><input type="color" id="floorColor" value="#77767b" class="sw"></div>
         <div class="row"><label>Цвет стен</label><input type="color" id="wallColor" value="#5e5c64" class="sw"></div>
+        <div class="row"><label>Отключить стены</label><input type="range" id="noWalls" min="0" max="1" value="0"><input type="number" class="tx" data-for="noWalls" min="0" max="1" value="0"></div>
+        <div class="row"><label>Убивающие стены</label><input type="range" id="deadWalls" min="0" max="1" value="0"><input type="number" class="tx" data-for="deadWalls" min="0" max="1" value="0"></div>
       </div>
     </div>
   </div>
@@ -377,9 +379,11 @@ class GameMap{
     this.ud=Array.from({length:h},()=>Array(w).fill(0)); // горизонтальные стороны клетки (макс. 1)
     for(let y=0;y<h;y++){this.lr[y][0]++;this.lr[y][w-1]++;}
     for(let x=0;x<w;x++){this.ud[0][x]++;this.ud[h-1][x]++;}
-    this.grow();
-    this.addBoxes();
-    if(o.mode==='ctf')this.openWalls(0.3);
+    if(!o.noWalls){
+      this.grow();
+      this.addBoxes();
+      if(o.mode==='ctf')this.openWalls(0.3);
+    }
     this.buildSides();
   }
 
@@ -556,7 +560,7 @@ class Tank{
   }
   get R(){return this.g.T/4;}
 
-  revive(){this.alive=true;this.carry=false;this.hp=this.g.opts.hp;this.ammo=this.maxAmmo;this.v=0;this.special=null;this.bomb=null;this.mg=null;}
+  revive(){this.alive=true;this.carry=false;this.touching=false;this.hp=this.g.opts.hp;this.ammo=this.maxAmmo;this.v=0;this.special=null;this.bomb=null;this.mg=null;}
 
   update(dt){
     if(!this.alive)return;
@@ -593,6 +597,14 @@ class Tank{
       }
     }
     if(blocked&&g.opts.smooth)this.v*=0.93;
+    if(g.opts.deadWalls){
+      const hitWall=g.map.circleHit(this.x,this.y,R+1);
+      if(hitWall&&!this.touching){
+        this.touching=true;
+        this.hp--;
+        if(this.hp<=0)this.die();
+      }else if(!hitWall)this.touching=false;
+    }
     if(this.special==='machine')this.updateMG(dt,fire);
     else if(fire&&!this.fireWas)this.shoot();
     if(blocked&&thr&&this.breach>0){
@@ -670,9 +682,9 @@ class Tank{
     const T=this.g.T,L=T/2,W=T*0.4;
     c.save();c.translate(this.x,this.y);c.rotate(this.a);
     c.fillStyle='#111';c.fillRect(-L/2,-W/2-3,L,3);c.fillRect(-L/2,W/2,L,3); // гусеницы
-    c.fillStyle=this.color;c.fillRect(-L/2+2,-W/2,L-4,W);                    // корпус
-    c.fillStyle='#222';c.fillRect(-T*0.1,-T*0.1,T*0.2,T*0.2);                // башня
-    c.fillRect(0,-T*0.03,T*0.25,T*0.06);                                      // дуло
+    c.fillStyle=this.color;c.fillRect(-L/2+2,-W/2,L-4,W); // корпус
+    c.fillStyle='#222';c.fillRect(-T*0.1,-T*0.1,T*0.2,T*0.2); // башня
+    c.fillRect(0,-T*0.03,T*0.25,T*0.06); // дуло
     c.restore();
     if(this.label){
       c.save();c.font=`bold ${T*0.22}px Arial`;c.textAlign='center';c.textBaseline='bottom';
@@ -1375,8 +1387,8 @@ class Game{
 const game=new Game();
 const cnt=document.getElementById('cnt'),names=document.getElementById('names');
 const COOKIE_DAYS=3650;
-const SETTING_IDS=['cnt','tgt','hp','ammo','speed','smooth','floorColor','wallColor','bltime','minW','maxW','minH','maxH','names','jokes','music','mode'];
-const DEFAULTS={cnt:3,tgt:3,hp:3,ammo:3,speed:1,smooth:0,floorColor:'#77767b',wallColor:'#5e5c64',bltime:5,minW:10,maxW:16,minH:10,maxH:16,names:0,jokes:1,music:0,mode:'dm'};
+const SETTING_IDS=['cnt','tgt','hp','ammo','speed','smooth','floorColor','wallColor','bltime','minW','maxW','minH','maxH','names','jokes','music','mode','noWalls','deadWalls'];
+const DEFAULTS={cnt:3,tgt:3,hp:3,ammo:3,speed:1,smooth:0,floorColor:'#77767b',wallColor:'#5e5c64',bltime:5,minW:10,maxW:16,minH:10,maxH:16,names:0,jokes:1,music:0,mode:'dm',noWalls:0,deadWalls:0};
 
 function setSeg(seg,v){
   document.querySelectorAll(`[data-seg="${seg}"] button`).forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));
@@ -1497,6 +1509,8 @@ document.getElementById('start').onclick=()=>{
     maxH:+document.getElementById('maxH').value,
     smooth:document.getElementById('smooth').value==='1',
     floor:document.getElementById('floorColor').value,
+    noWalls:document.getElementById('noWalls').value==='1',
+    deadWalls:document.getElementById('deadWalls').value==='1',
     wall:document.getElementById('wallColor').value};
   const KEYSETS=[KEYS[0],KEYS[2],KEYS[1],{mouse:true}];
   const showNames=names.value==='1';
