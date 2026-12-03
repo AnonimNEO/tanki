@@ -1248,9 +1248,9 @@ class Game{
     }
     applyBonus(p,type){
       switch(type){
-        case 'hp':    p.hp=Math.min(p.hp+1,CFG.MAX_HP??5);break;
+        case 'hp':    p.hp++;break;
         case 'speed': p.boost=(p.boost>0?p.boost:0)+5;break;
-        case 'ammo':  p.ammo=Math.min(p.ammo+1,p.maxAmmo);break;
+        case 'ammo':  p.ammo++;p.maxAmmo++;break;
         case 'nuke':
         case 'laser':
         case 'missile':
@@ -1270,9 +1270,9 @@ class Game{
           }
           break;
         case 'breach':
-          p.breach=7;
+          p.breach=3;
           break;
-        }
+      }
     }
     canPick(p,type){
       const WEAPON=['nuke','laser','missile','railgun','shotgun'];
