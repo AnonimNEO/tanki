@@ -71,7 +71,7 @@ button.on{background:#1d4ed8;border-color:#8fb4ff}
 </style></head>
 <body>
 <div id="menu" class="ov">
-  <h1>Танки</h1>
+  <h1>Танки v0.12.0 Beta</h1>
 
   <div class="grid">
     <div class="panel">
@@ -165,7 +165,7 @@ function renderTanks(keep){
     col.type='color';col.className='sw';
     col.value=old[i]?.c??TANK_COLORS[i];
     const nm=document.createElement('input');
-    nm.type='text';nm.className='nm';nm.maxLength=12;
+    nm.type='text';nm.className='nm';nm.maxLength=30; // макс длина ника
     nm.value=old[i]?.n??('Игрок '+(i+1));
     const ctl=document.createElement('div');
     ctl.className='ctl';
@@ -257,7 +257,7 @@ const CFG = {
   BSPEED: 5,        // скорость пули (умножается на T)
   TURN: 5,          // скорость поворота танка (рад/с)
   LIFE: 5,          // время жизни пули (с)
-  BONUS_EVERY: 5,   // интервал появления бонуса (с)
+  BONUS_EVERY: 1,   // интервал появления бонуса (с)
   BONUS_LIFE: 20,   // время, которое бонус лежит на карте (с)
   MAX_BONUS: -1,    // -1 — без ограничений, 0 — бонусов нет, N — максимум N
   BOOST: 5,         // длительность ускорения от бонуса Speed (с)
@@ -285,7 +285,7 @@ const KEYS=[
   {u:'ArrowUp',d:'ArrowDown',l:'ArrowLeft',r:'ArrowRight',f:'KeyM'},
   {u:'KeyI',d:'KeyK',l:'KeyJ',r:'KeyL',f:'KeyY'}];
 const COLORS=['#e74c3c','#3498db','#2ecc71','#f1c40f'];
-const BTYPES={hp:{c:'#e91e63',s:'+'},speed:{c:'#00bcd4',s:'»'},ammo:{c:'#ff9800',s:'•'},nuke:{c:'#ff0000',s:'Я'},laser:{c:'#e01b24',s:'Л',sq:true},missile:{c:'#e01b24',s:'Р'},railgun:{c:'#1e6bff',s:'Р'},shotgun:{c:'#e01b24',s:'Д'},breach:{c:'#ff7800',s:'>>'}};
+const BTYPES={hp:{c:'#e91e63',s:'+'},speed:{c:'#00bcd4',s:'»'},ammo:{c:'#ff9800',s:'•'},nuke:{c:'#ff0000',s:'Я'},laser:{c:'#e01b24',s:'Л',sq:true},missile:{c:'#e01b24',s:'Р'},railgun:{c:'#1e6bff',s:'Р'},shotgun:{c:'#e01b24',s:'Д'},breach:{c:'#ff7800',s:'>>'},machine:{c:'#2ecc71',s:'П',sq:true}};
 const rnd=n=>Math.floor(Math.random()*n);
 const norm=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -556,7 +556,7 @@ class Tank{
   }
   get R(){return this.g.T/4;}
 
-  revive(){this.alive=true;this.carry=false;this.hp=this.g.opts.hp;this.ammo=this.maxAmmo;this.v=0;this.special=null;this.bomb=null;}
+  revive(){this.alive=true;this.carry=false;this.hp=this.g.opts.hp;this.ammo=this.maxAmmo;this.v=0;this.special=null;this.bomb=null;this.mg=null;}
 
   update(dt){
     if(!this.alive)return;
@@ -573,7 +573,7 @@ class Tank{
       thr=(d[ctrl.u]?1:0)-(d[ctrl.d]?1:0);fire=!!d[ctrl.f];
     }
     if(this.boost>0)this.boost-=dt;
-    const maxV=CFG.MAXV*g.opts.speed*T*(this.boost>0?1.6:1)*(this.carry?0.65:1);
+    const maxV=CFG.MAXV*g.opts.speed*T*(this.boost>0?1.6:1)*(this.carry?0.75:1)*(this.mg&&this.mg.pressed?0.7:1);
     if(g.opts.smooth){
       this.v=thr?Math.max(-maxV,Math.min(maxV,this.v+thr*CFG.ACC*T*dt)):this.v*Math.pow(0.05,dt);
     }else{
@@ -593,7 +593,8 @@ class Tank{
       }
     }
     if(blocked&&g.opts.smooth)this.v*=0.93;
-    if(fire&&!this.fireWas)this.shoot();
+    if(this.special==='machine')this.updateMG(dt,fire);
+    else if(fire&&!this.fireWas)this.shoot();
     if(blocked&&thr&&this.breach>0){
       const dir=thr>0?this.a:this.a+Math.PI,
         R=this.R,ax=this.x+Math.cos(dir)*(R+this.g.T*0.06),
@@ -601,6 +602,29 @@ class Tank{
       if(this.g.map.pointWall(ax,ay)&&!this.g.map.breakAt(ax,ay))this.breach--;
     }
     this.fireWas=fire;
+  }
+
+  updateMG(dt,fire){
+    const m=this.mg;
+    if(!m)return;
+    if(!m.pressed){
+      if(fire)m.pressed=true;
+      else return; // бонус ждёт, пока игрок нажмёт стрельбу
+    }
+    if(!fire||m.shots>=35){ // отпустили кнопку или патроны кончились
+      this.special=null;
+      this.mg=null;
+      return;
+    }
+    m.t+=dt;
+    if(m.t<2)return; // первые 2 секунды ничего не стреляем
+    m.acc+=dt*7; // 7 дробинок в секунду
+    while(m.acc>=1&&m.shots<35){
+      m.acc-=1;
+      m.shots++;
+      const c=Math.cos(this.a),s=Math.sin(this.a);
+      this.g.pellets.push(new Pellet(this,c,s));
+    }
   }
 
   die(){
@@ -1272,6 +1296,12 @@ class Game{
           if(this.canPick(p,type)){
             p.special='shotgun';
             new Audio('loadshotgun.ogg').play().catch(()=>{});
+          }
+          break;
+        case 'machine':
+          if(this.canPick(p,type)){
+            p.special='machine';
+            p.mg={pressed:false,t:0,shots:0,acc:0};
           }
           break;
         case 'breach':
