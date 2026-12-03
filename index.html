@@ -266,8 +266,8 @@ const CFG = {
   WALL_T: 0.12,     // толщина стены в долях T
   OPEN: 0.3,        // доля дополнительных проходов в стенах
   STEP: 0.1,        // шаг подсчёта движения в долях T (должен быть меньше WALL_T)
-  NUKE_LIFE: 10,    // время до автоматического взрыва бомбы (с)
-  NUKE_SHARDS: 18,  // количество осколков при взрыве
+  NUKE_LIFE: 10,    // время до автоматического взрыва ядерки (с)
+  NUKE_SHARDS: 18,  // количество осколков при взрыве ядерки
   SHARD_SPEED: 3.5, // скорость осколков (умножается на T)
   SHARD_LIFE: 2.5,  // время жизни осколка (с)
   BULLET_R: 4.5,    // радиус пули (px)
@@ -556,7 +556,7 @@ class Tank{
   }
   get R(){return this.g.T/4;}
 
-  revive(){this.alive=true;this.hp=this.g.opts.hp;this.ammo=this.maxAmmo;this.v=0;this.special=null;this.bomb=null;}
+  revive(){this.alive=true;this.carry=false;this.hp=this.g.opts.hp;this.ammo=this.maxAmmo;this.v=0;this.special=null;this.bomb=null;}
 
   update(dt){
     if(!this.alive)return;
@@ -573,7 +573,7 @@ class Tank{
       thr=(d[ctrl.u]?1:0)-(d[ctrl.d]?1:0);fire=!!d[ctrl.f];
     }
     if(this.boost>0)this.boost-=dt;
-    const maxV=CFG.MAXV*g.opts.speed*T*(this.boost>0?1.6:1);
+    const maxV=CFG.MAXV*g.opts.speed*T*(this.boost>0?1.6:1)*(this.carry?0.65:1);
     if(g.opts.smooth){
       this.v=thr?Math.max(-maxV,Math.min(maxV,this.v+thr*CFG.ACC*T*dt)):this.v*Math.pow(0.05,dt);
     }else{
@@ -629,7 +629,7 @@ class Tank{
       else if(k==='railgun')this.g.rails.push(new RailShot(this,this.g));
       else if(k==='shotgun'){
         new Audio('shotgun.mp3').play().catch(()=>{});
-        for(let i=0;i<20;i++){
+        for(let i=0;i<10;i++){
           const a=this.a+(Math.random()-0.5)*Math.PI/2; // конус 90° перед дулом
           this.g.pellets.push(new Pellet(this,Math.cos(a),Math.sin(a)));
         }
@@ -1005,14 +1005,19 @@ class Pellet{
 
 class Flag{
   constructor(x,y,R){this.hx=x;this.hy=y;this.R=R;this.reset();}
-  reset(){this.x=this.hx;this.y=this.hy;this.carrier=null;this.timer=0;}
-  drop(x,y){this.x=x;this.y=y;this.carrier=null;this.timer=3;}
+  setCarrier(t){
+    if(this.carrier)this.carrier.carry=false;
+    this.carrier=t;
+    if(t)t.carry=true;
+  }
+  reset(){this.x=this.hx;this.y=this.hy;this.setCarrier(null);this.timer=0;}
+  drop(x,y){this.x=x;this.y=y;this.setCarrier(null);this.timer=1.5;} // через сколько секунд флаг пропадёт
   update(dt,tanks){
     if(this.carrier&&!this.carrier.alive)this.drop(this.carrier.x,this.carrier.y);
     if(this.carrier){this.x=this.carrier.x;this.y=this.carrier.y;return;}
     if(this.timer>0&&(this.timer-=dt)<=0)this.reset();
     const t=tanks.find(t=>t.alive&&Math.hypot(t.x-this.x,t.y-this.y)<this.R);
-    if(t)this.carrier=t;
+    if(t)this.setCarrier(t);
   }
 }
 class FlagMode{
@@ -1022,11 +1027,11 @@ class FlagMode{
     this.bases=colors.map((color,i)=>({x:corners[i][0],y:corners[i][1],R:T*0.5,color}));
     this.flag=new Flag(c(Math.floor(w/2)),c(Math.floor(h/2)),T*0.35);
   }
-    update(dt,tanks){
+  update(dt,tanks){
     for(const t of tanks){
       if(t.alive){t.dead=false;continue;}
       if(!t.dead){
-        t.dead=true;t.respawnT=3;
+        t.dead=true;t.respawnT=1; // через сколько секунд возрадится танк
         if(this.flag.carrier===t)this.flag.drop(t.x,t.y);
       }
       if((t.respawnT-=dt)<=0){
