@@ -1357,17 +1357,27 @@ document.querySelectorAll('[data-seg="mode"] button').forEach(b=>b.onclick=()=>{
   saveSettings();
 });
 
-// Поля-числа синхронизируются с ползунками
-document.querySelectorAll('input[data-for]').forEach(t=>{
-  const r=document.getElementById(t.dataset.for);
-  t.oninput=()=>{r.value=t.value;saveSettings();};
-  r.oninput=()=>{t.value=r.value;};
+// Синхронизация ползунков и числовых полей
+document.querySelectorAll('#menu input[data-for]').forEach(num=>{
+  const r=document.getElementById(num.dataset.for);
+  r.addEventListener('input',()=>{num.value=r.value;saveSettings();});
+  num.addEventListener('input',()=>{
+    if(num.value==='')return;
+    r.value=Math.min(+r.max,Math.max(+r.min,+num.value));
+    saveSettings();
+  });
+  num.addEventListener('change',()=>{num.value=r.value;});
 });
+
 // Минимум не может быть больше максимума
 function linkRange(minId,maxId){
   const mn=document.getElementById(minId),mx=document.getElementById(maxId);
-  mn.oninput=()=>{if(+mx.value<+mn.value){mx.value=mn.value;mx.dispatchEvent(new Event('input'));}};
-  mx.oninput=()=>{if(+mn.value>+mx.value){mn.value=mx.value;mn.dispatchEvent(new Event('input'));}};
+  mn.addEventListener('input',()=>{
+    if(+mx.value<+mn.value){mx.value=mn.value;mx.dispatchEvent(new Event('input'));}
+  });
+  mx.addEventListener('input',()=>{
+    if(+mn.value>+mx.value){mn.value=mx.value;mn.dispatchEvent(new Event('input'));}
+  });
 }
 linkRange('minW','maxW');linkRange('minH','maxH');
 
