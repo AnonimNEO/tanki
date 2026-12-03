@@ -1,0 +1,1730 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><title>Танки - ХАОС МОД</title>
+<style>
+html,body{margin:0;height:100%;background:#222;color:#eee;font-family:Arial,sans-serif;overflow:hidden}
+#hud{display:flex;flex-wrap:wrap;gap:4px 22px;padding:6px 10px;font-size:14px;min-height:20px}
+canvas{display:block;margin:0 auto;cursor:crosshair}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(0,0,0,.85)}
+.hide{display:none!important}
+button{padding:10px 24px;font-size:18px;cursor:pointer}
+#msg{position:fixed;top:40%;left:0;right:0;text-align:center;font-size:28px;pointer-events:none;text-shadow:0 0 6px #000}
+small{color:#aaa;max-width:600px;text-align:center}
+select{font-size:15px;padding:2px}
+.nm{width:120px;font-size:14px;padding:2px}
+.sw{width:32px;height:26px;padding:0;border:none;cursor:pointer;vertical-align:middle}
+button{background:#0b1d3a;border:2px solid #4d8dff;color:#e8f0ff;border-radius:0;padding:8px 16px;font-size:16px;cursor:pointer;font-family:inherit}
+button:hover{background:#13305c}
+button.on{background:#1d4ed8;border-color:#8fb4ff}
+#menu{justify-content:flex-start;overflow-y:auto;padding:16px;box-sizing:border-box}
+#menu h1{margin:4px 0 0}
+.grid{display:flex;flex-direction:column;gap:12px;width:100%;max-width:680px}
+.panel{background:#0a1a33;border:2px solid #2f6bd6;padding:12px;box-sizing:border-box}
+.panel h3{margin:0 0 8px;font-size:16px;color:#8fb4ff;font-weight:normal;text-transform:uppercase;letter-spacing:1px}
+.seg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.seg button{min-width:56px}
+.row{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:14px}
+.row label{width:210px;flex-shrink:0}
+.row input[type=range]{flex:1;accent-color:#4d8dff;min-width:80px}
+.tx{width:64px;background:#0b1d3a;color:#eee;border:2px solid #4d8dff;border-radius:0;padding:4px;font-size:14px;text-align:center}
+.params{display:grid;grid-template-columns:1fr;gap:0 16px}
+.sw{width:44px;height:32px;padding:0;border:2px solid #4d8dff;border-radius:0;cursor:pointer;background:none}
+.bottom{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%;max-width:680px;padding-left:0}
+#start{width:240px;height:70px;font-size:26px;font-weight:bold;letter-spacing:2px;border-width:3px;border-color:#8fb4ff;background:#1d4ed8}
+#start:hover{background:#2563eb}
+#reset{width:100%;max-width:680px;background:#1a0f14;border-color:#a33b4f}
+#menu small{max-width:680px;line-height:1.5;color:#9fb3d1}
+@media(min-width:900px){.params{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){
+  .row{flex-wrap:wrap}
+  .row label{width:100%}
+  .row input[type=range]{width:100%;flex:none}
+  .tx{width:80px}
+  #start{width:100%}
+}
+.panel{min-width:0;width:100%}
+.params{grid-template-columns:minmax(0,1fr)}
+.params>div{min-width:0}
+@media(min-width:900px){.params{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.row{flex-wrap:wrap}
+.row label{width:auto;flex:1 1 150px;min-width:0}
+.row input[type=range]{flex:1 1 120px;min-width:0}
+.row .tx,.row .sw{flex:0 0 auto}
+@media(max-width:600px){.row label{flex:1 1 100%}.row input[type=range]{flex:1 1 100%}}
+.grid{max-width:min(1100px,96vw)}
+.bottom{max-width:min(1100px,96vw)}
+#reset{max-width:min(1100px,96vw)}
+#menu small{max-width:min(1100px,96vw)}
+.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px 24px}
+.params>div{min-width:0}
+.row{flex-wrap:nowrap;min-width:0}
+.row label{flex:0 1 auto;width:auto;min-width:90px;max-width:45%}
+.row input[type=range]{flex:1 1 0;width:auto;min-width:60px}
+.row .tx,.row .sw{flex:0 0 auto}
+@media(max-width:600px){
+  .row{flex-wrap:wrap}
+  .row label{max-width:none;flex:1 1 100%}
+  .row input[type=range]{flex:1 1 120px}
+}
+.row .nm{flex:1 1 120px;min-width:0;background:#0b1d3a;color:#eee;border:2px solid #4d8dff;border-radius:0;padding:4px;font-size:14px}
+.ctl{display:flex;gap:2px;flex:0 0 auto}
+.cb{padding:4px 6px;font-size:12px;min-width:0;user-select:none;touch-action:none}
+.game-title {
+  display: inline-block;
+  font-weight: 900;
+  animation:
+    title-shake 0.12s infinite linear,
+    title-pulse 1.6s infinite ease-in-out;
+}
+@keyframes title-shake {
+  0%   { transform: translate(0, 0) rotate(0deg); }
+  20%  { transform: translate(-3px, 2px) rotate(-1deg); }
+  40%  { transform: translate(3px, -2px) rotate(1deg); }
+  60%  { transform: translate(-2px, -3px) rotate(-0.5deg); }
+  80%  { transform: translate(2px, 3px) rotate(0.5deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+@keyframes title-pulse {
+  0%, 100% { color: #ff0000; text-shadow: 0 0 8px #ff0000; }
+  50%      { color: #800000; text-shadow: 0 0 4px #800000; }
+}
+</style></head>
+<body>
+<div id="menu" class="ov">
+  <h1 class="game-title">Танки ХАОС МОД 0.6.6 Beta</h1>
+
+  <div class="grid">
+    <div class="panel">
+      <h3>Количество игроков</h3>
+      <div class="seg" data-seg="cnt">
+        <button type="button" data-v="2">2</button>
+        <button type="button" class="on" data-v="3">3</button>
+        <button type="button" data-v="4">4</button>
+      </div>
+      <input type="hidden" id="cnt" value="3">
+    </div>
+
+    <div class="panel">
+      <h3>Танки</h3>
+      <div id="tankList"></div>
+    </div>
+
+    <div class="panel params">
+      <div>
+        <h3>Правила</h3>
+        <div class="row"><label>Очков до победы</label><input type="range" id="tgt" min="1" max="10" value="3"><input type="number" class="tx" data-for="tgt" min="1" max="10" value="3"></div>
+        <div class="row"><label>Здоровье танков</label><input type="range" id="hp" min="1" max="10" value="3"><input type="number" class="tx" data-for="hp" min="1" max="10" value="3"></div>
+        <div class="row"><label>Патронов на танк</label><input type="range" id="ammo" min="1" max="5" value="3"><input type="number" class="tx" data-for="ammo" min="1" max="5" value="3"></div>
+        <div class="row"><label>Скорость танков</label><input type="range" id="speed" min="0.75" max="1.5" step="0.05" value="1"><input type="number" class="tx" data-for="speed" min="0.75" max="1.5" step="0.05" value="1"></div>
+        <div class="row"><label>Время жизни пули (сек)</label><input type="range" id="bltime" min="1" max="15" value="5"><input type="number" class="tx" data-for="bltime" min="1" max="15" value="5"></div>
+        <div class="row"><label>Имена над танками</label><input type="range" id="names" min="0" max="1" value="0"><input type="number" class="tx" data-for="names" min="0" max="1" value="0"></div>
+        <div class="row"><label>Плавное ускорение</label><input type="range" id="smooth" min="0" max="1" value="0"><input type="number" class="tx" data-for="smooth" min="0" max="1" value="0"></div>
+        <div class="row"><label>Шутки (доп звуки)</label><input type="range" id="jokes" min="0" max="1" value="1"><input type="number" class="tx" data-for="jokes" min="0" max="1" value="1"></div>
+        <div class="row"><label>Фоновая музыка</label><input type="range" id="music" min="0" max="1" value="0"><input type="number" class="tx" data-for="music" min="0" max="1" value="0"></div>
+      </div>
+      <div>
+        <h3>Карта</h3>
+        <div class="row"><label>Ширина: минимум</label><input type="range" id="minW" min="5" max="24" value="10"><input type="number" class="tx" data-for="minW" min="5" max="24" value="10"></div>
+        <div class="row"><label>Ширина: максимум</label><input type="range" id="maxW" min="5" max="24" value="16"><input type="number" class="tx" data-for="maxW" min="5" max="24" value="16"></div>
+        <div class="row"><label>Длина: минимум</label><input type="range" id="minH" min="5" max="24" value="10"><input type="number" class="tx" data-for="minH" min="5" max="24" value="10"></div>
+        <div class="row"><label>Длина: максимум</label><input type="range" id="maxH" min="5" max="24" value="16"><input type="number" class="tx" data-for="maxH" min="5" max="24" value="16"></div>
+        <h3 style="margin-top:12px">Оформление</h3>
+        <div class="row"><label>Цвет пола</label><input type="color" id="floorColor" value="#77767b" class="sw"></div>
+        <div class="row"><label>Цвет стен</label><input type="color" id="wallColor" value="#5e5c64" class="sw"></div>
+        <div class="row"><label>Отключить стены</label><input type="range" id="noWalls" min="0" max="1" value="0"><input type="number" class="tx" data-for="noWalls" min="0" max="1" value="0"></div>
+        <div class="row"><label>Убивающие стены</label><input type="range" id="deadWalls" min="0" max="1" value="0"><input type="number" class="tx" data-for="deadWalls" min="0" max="1" value="0"></div>
+        <div class="row"><label>Туман войны</label><input type="range" id="fog" min="0" max="1" value="0"><input type="number" class="tx" data-for="fog" min="0" max="1" value="0"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="seg" data-seg="mode">
+      <!-- <button type="button" class="on" data-v="dm">Бой насмерть</button> </!-->
+      <button type="button" class="on" data-v="ctf">Захват флага</button>
+    </div>
+    <input type="hidden" id="mode" value="dm">
+    <button id="start" type="button">СТАРТ</button>
+  </div>
+
+  <button id="reset" type="button">Сбросить настройки</button>
+
+   <small>Ё во время игры — выход в меню. Esc - выход из полножкранного режима<br>F - вкл/выкл счётчик FPS, 1, 2, 3 - Назад, Пауза, Вперёд по музыке</small>
+</div>
+<div id="confirm" class="ov hide" style="z-index:12"><h2>Сбросить настройки?</h2><p>Все параметры вернутся к значениям по умолчанию.</p><div style="display:flex;gap:12px"><button id="cfYes" type="button">Да</button><button id="cfNo" type="button">Нет</button></div></div>
+<div id="over" class="ov hide"><h2 id="win"></h2><p id="fin"></p><button id="again">В меню</button></div>
+<div id="ask" class="ov hide" style="z-index:10"><h2>Выйти в меню?</h2><p>Текущая партия будет потеряна.</p><div style="display:flex;gap:12px"><button id="askYes">Да</button><button id="askNo">Нет</button></div></div>
+<div id="msg" class="hide"></div>
+<div id="hud"></div>
+<canvas id="cv"></canvas>
+<button id="fs" style="position:fixed;right:10px;bottom:10px;z-index:5;padding:6px 12px;font-size:14px">🖥️</button>
+
+<script>
+// Танки: количество, цвет и ник
+const TANK_COLORS=['#e74c3c','#3498db','#2ecc71','#f1c40f'];
+const cntInput=document.getElementById('cnt');
+
+const CTL_NAMES=['WASD','IJKL','Стрелки','Мышь'];
+const DEFAULT_CTL={2:[0,2],3:[0,2,3],4:[0,1,2,3]};
+
+function readTanks(){
+  return [...document.querySelectorAll('.tank-row')].map(r=>({
+    c:r.querySelector('.sw').value,
+    n:r.querySelector('.nm').value.trim(),
+    k:+r.querySelector('.ctl').dataset.ctl}));
+}
+function renderTanks(keep){
+  const box=document.getElementById('tankList');
+  const old=Array.isArray(keep)?keep:(keep?readTanks():[]);
+  const n=+cntInput.value;
+  const defs=DEFAULT_CTL[n];
+  box.innerHTML='';
+  for(let i=0;i<n;i++){
+    const row=document.createElement('div');
+    row.className='row tank-row';
+    const lab=document.createElement('label');
+    lab.textContent='Танк '+(i+1);
+    const col=document.createElement('input');
+    col.type='color';col.className='sw';
+    col.value=old[i]?.c??TANK_COLORS[i];
+    const nm=document.createElement('input');
+    nm.type='text';nm.className='nm';nm.maxLength=30; // макс длина ника
+    nm.value=old[i]?.n??('Игрок '+(i+1));
+    const ctl=document.createElement('div');
+    ctl.className='ctl';
+    ctl.dataset.ctl=old[i]?.k??defs[i];
+    for(let k=0;k<4;k++){
+      const b=document.createElement('button');
+      b.type='button';b.className='cb';b.dataset.k=k;b.textContent=CTL_NAMES[k];
+      ctl.appendChild(b);
+    }
+    row.append(lab,col,nm,ctl);
+    box.appendChild(row);
+  }
+  fixCtl();
+  paintCtl();
+}
+// Если управление повторилось (например, после смены количества игроков), назначаем свободное
+function fixCtl(){
+  const used=new Set(),dup=[];
+  document.querySelectorAll('.tank-row .ctl').forEach(c=>{
+    const k=+c.dataset.ctl;
+    if(used.has(k))dup.push(c);else used.add(k);
+  });
+  dup.forEach(c=>{
+    const free=[0,1,2,3].find(k=>!used.has(k));
+    c.dataset.ctl=free;used.add(free);
+  });
+}
+function paintCtl(){
+  document.querySelectorAll('.tank-row .ctl').forEach(c=>{
+    const k=+c.dataset.ctl;
+    c.querySelectorAll('.cb').forEach(b=>b.classList.toggle('on',+b.dataset.k===k));
+  });
+}
+// Назначить управление строке; если оно занято, оба меняются местами
+function setCtl(ctlEl,k){
+  const cur=+ctlEl.dataset.ctl;
+  if(cur===k)return;
+  document.querySelectorAll('.tank-row .ctl').forEach(o=>{
+    if(o!==ctlEl&&+o.dataset.ctl===k)o.dataset.ctl=cur;
+  });
+  ctlEl.dataset.ctl=k;
+  paintCtl();
+  saveSettings();
+}
+// Перетаскивание по кнопкам управления одной строки
+let ctlDrag=null;
+const tankListEl=document.getElementById('tankList');
+tankListEl.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.cb');
+  if(!b)return;
+  e.preventDefault();
+  ctlDrag=b.closest('.ctl');
+  setCtl(ctlDrag,+b.dataset.k);
+});
+addEventListener('pointermove',e=>{
+  if(!ctlDrag)return;
+  const b=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('.cb');
+  if(b&&b.closest('.ctl')===ctlDrag)setCtl(ctlDrag,+b.dataset.k);
+});
+addEventListener('pointerup',()=>ctlDrag=null);
+addEventListener('pointercancel',()=>ctlDrag=null);
+
+// Сброс с подтверждением
+const confirmEl=document.getElementById('confirm');
+document.getElementById('reset').addEventListener('click',()=>confirmEl.classList.remove('hide'));
+document.getElementById('cfNo').addEventListener('click',()=>confirmEl.classList.add('hide'));
+document.getElementById('cfYes').addEventListener('click',()=>{
+  document.querySelectorAll('#menu input[type=range]').forEach(r=>r.value=r.defaultValue);
+  document.querySelectorAll('#menu input[data-for]').forEach(t=>t.value=document.getElementById(t.dataset.for).value);
+  document.getElementById('floorColor').value='#77767b';
+  document.getElementById('wallColor').value='#5e5c64';
+  cntInput.value='3';
+  document.getElementById('mode').value='dm';
+  document.querySelectorAll('.seg').forEach(seg=>{
+    const cur=document.getElementById(seg.dataset.seg).value;
+    seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===cur));
+  });
+  renderTanks(false);
+  if(typeof saveSettings==='function')saveSettings();
+  confirmEl.classList.add('hide');
+});
+
+// === Конфигурация ===
+let JOKES=true;
+let MUSIC=true;
+const CFG = {
+  MAXV: 5,          // базовая скорость танка (клеток в секунду)
+  ACC: 3,           // ускорение танка при плавном движении
+  BSPEED: 50,        // скорость пули (умножается на T)
+  TURN: 5,          // скорость поворота танка (рад/с)
+  LIFE: 5,          // время жизни пули (с)
+  BONUS_EVERY: 0.35,   // интервал появления бонуса (с)
+  BONUS_LIFE: 20,   // время, которое бонус лежит на карте (с)
+  MAX_BONUS: -1,    // -1 — без ограничений, 0 — бонусов нет, N — максимум N
+  BOOST: 2,         // длительность ускорения от бонуса Speed (с)
+  GRACE: 3,         // задержка перед концом раунда (с)
+  NEXT_ROUND: 2000, // пауза между раундами (мс)
+  WALL_T: 0.12,     // толщина стены в долях T
+  OPEN: 0.5,        // доля дополнительных проходов в стенах
+  STEP: 0.1,        // шаг подсчёта движения в долях T (должен быть меньше WALL_T)
+  NUKE_LIFE: 10,    // время до автоматического взрыва ядерки (с)
+  NUKE_SHARDS: 35,  // количество осколков при взрыве ядерки
+  SHARD_SPEED: 5, // скорость осколков (умножается на T)
+  SHARD_LIFE: 1.5,  // время жизни осколка (с)
+  BULLET_R: 4.5,    // радиус пули (px)
+  BOMB_SCALE: 1.25,  // во сколько раз бомба больше пули
+  FPS_CAP: 1000,     // максимальная частота кадров
+  LASER_SPEED:120,   // скорость роста луча, в T за секунду
+  LASER_LEN:30,     // максимальная длина лазера, в T
+  SEG:0.5,          // сегмент лазера, половина танка (в T)
+  LASER_BOUNCES:25,  // количество отражений лазера от стен
+  LASER_LIFE:0.75,  // сколько секунд живёт каждый участок лазера
+};
+const SIDES=['n','e','s','w','c'];
+const KEYS=[
+  {u:'KeyW',d:'KeyS',l:'KeyA',r:'KeyD',f:'KeyQ'},
+  {u:'ArrowUp',d:'ArrowDown',l:'ArrowLeft',r:'ArrowRight',f:'KeyM'},
+  {u:'KeyI',d:'KeyK',l:'KeyJ',r:'KeyL',f:'KeyY'}];
+const COLORS=['#e74c3c','#3498db','#2ecc71','#f1c40f'];
+const BTYPES={hp:{c:'#e91e63',s:'+'},nuke:{c:'#ff0000',s:'Я'},laser:{c:'#e01b24',s:'Л',sq:true},missile:{c:'#e01b24',s:'Р'},railgun:{c:'#1e6bff',s:'Р'}};
+const rnd=n=>Math.floor(Math.random()*n);
+const norm=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const over=document.getElementById('over'),win=document.getElementById('win'),fin=document.getElementById('fin'),msg=document.getElementById('msg');
+const hudEl=document.getElementById('hud'),menu=document.getElementById('menu');
+
+// === Ввод ===
+class Input{
+  constructor(){
+    this.down={};this.mouse={x:0,y:0,l:false,r:false};
+    // координаты мыши относительно канваса, даже если курсор за пределами карты
+    const rel=e=>{const b=cv.getBoundingClientRect();this.mouse.x=e.clientX-b.left;this.mouse.y=e.clientY-b.top;};
+    // нажатия по кнопкам и полям не должны стрелять
+    const isUI=e=>e.target.closest&&e.target.closest('button,select,input,label');
+
+    addEventListener('keydown',e=>{this.down[e.code]=true;if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();});
+    addEventListener('keyup',e=>this.down[e.code]=false);
+    addEventListener('blur',()=>{this.down={};this.mouse.l=this.mouse.r=false;});
+
+    // контекстное меню отключаем на всём документе
+    document.addEventListener('contextmenu',e=>e.preventDefault());
+    // слушаем всё окно, а не только канвас
+    document.addEventListener('mousemove',rel);
+    document.addEventListener('mousedown',e=>{
+      if(isUI(e))return;
+      rel(e);
+      if(e.button===0)this.mouse.l=true;
+      if(e.button===2)this.mouse.r=true;
+    });
+    addEventListener('mouseup',e=>{
+      if(e.button===0)this.mouse.l=false;
+      if(e.button===2)this.mouse.r=false;
+    });
+    // если курсор покинул окно, кнопки могли не отпуститься
+    document.addEventListener('mouseout',e=>{if(!e.relatedTarget){this.mouse.l=this.mouse.r=false;}});
+  }
+}
+
+// === Фоновая музыка ===
+const MUSIC_FILES=[
+  '1.mp3',
+  '2.mp3',
+  '3.mp3',
+  '4.mp3',
+  '5.mp3',
+];
+class Music{
+  constructor(files){
+    this.files=files;this.i=0;this.audio=null;this.paused=false;
+    window.addEventListener('keydown',e=>{
+      if(e.repeat||!this.audio)return;
+      if(e.code==='Digit1')this.prev();
+      else if(e.code==='Digit2')this.toggle();
+      else if(e.code==='Digit3')this.next();
+    });
+    const unlock = () => {
+    if (this.audio && this.audio.paused && !this.paused) this.audio.play().catch(() => {});
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+  }
+  start(){
+    if(!MUSIC||!this.files.length)return;
+    this.stop();this.load(0);
+  }
+  load(i){
+    // this.audio.onerror = () => this.next();
+    if(this.audio){this.audio.pause();this.audio.onended=null;this.audio.src='';}
+    this.i=(i+this.files.length)%this.files.length;
+    this.audio=new Audio(this.files[this.i]);
+    this.audio.volume=0.35; // в 2 раза тише
+    this.audio.onended=()=>this.next();
+    this.paused=false;
+    this.audio.play().catch(()=>{});
+  }
+  next(){if(this.audio)this.load(this.i+1);}
+  prev(){if(this.audio)this.load(this.i-1);}
+  toggle(){
+    if(!this.audio)return;
+    if(this.paused)this.audio.play().catch(()=>{});else this.audio.pause();
+    this.paused=!this.paused;
+  }
+  stop(){
+    if(this.audio){this.audio.pause();this.audio.onended=null;this.audio=null;}
+  }
+}
+const music=new Music(MUSIC_FILES);
+music.start();
+
+// === Карта: каждая клетка хранит строку сторон стен ('' = пусто, 'ne' = две стены) ===
+class GameMap{
+  constructor(o){
+    const range=(a,b)=>a+rnd(b-a+1);
+    this.w=range(o.minW,o.maxW);
+    this.h=range(o.minH,o.maxH);
+    const{w,h}=this;
+    this.wv=Array.from({length:h},()=>Array(w-1).fill(false)); // стена между (x,y) и (x+1,y)
+    this.wh=Array.from({length:h-1},()=>Array(w).fill(false)); // стена между (x,y) и (x,y+1)
+    this.lr=Array.from({length:h},()=>Array(w).fill(0)); // вертикальные стороны клетки (макс. 1)
+    this.ud=Array.from({length:h},()=>Array(w).fill(0)); // горизонтальные стороны клетки (макс. 1)
+    for(let y=0;y<h;y++){this.lr[y][0]++;this.lr[y][w-1]++;}
+    for(let x=0;x<w;x++){this.ud[0][x]++;this.ud[h-1][x]++;}
+    if(!o.noWalls){
+      this.grow();
+      this.addBoxes();
+      if(o.mode==='ctf')this.openWalls(0.3);
+    }
+    this.buildSides();
+  }
+
+  openWalls(p){ // убирает часть внутренних стен; связность сохраняется, так как проходов становится только больше
+    for(let y=0;y<this.h;y++)for(let x=0;x<this.w-1;x++)if(this.wv[y][x]&&Math.random()<p)this.setWall('v',x,y,false);
+    for(let y=0;y<this.h-1;y++)for(let x=0;x<this.w;x++)if(this.wh[y][x]&&Math.random()<p)this.setWall('h',x,y,false);
+  }
+
+  setWall(t,x,y,on){
+    const d=on?1:-1;
+    if(t==='v'){this.wv[y][x]=on;this.lr[y][x]+=d;this.lr[y][x+1]+=d;}
+    else{this.wh[y][x]=on;this.ud[y][x]+=d;this.ud[y+1][x]+=d;}
+  }
+
+  canWall(t,x,y){
+    return t==='v'
+      ?!this.wv[y][x]&&!this.lr[y][x]&&!this.lr[y][x+1]
+      :!this.wh[y][x]&&!this.ud[y][x]&&!this.ud[y+1][x];
+  }
+
+  extends(t,x,y){ // продолжает ли стена уже существующую линию
+    return t==='v'?!!(this.wv[y-1]?.[x]||this.wv[y+1]?.[x])
+                  :!!(this.wh[y]?.[x-1]||this.wh[y]?.[x+1]);
+  }
+
+  attached(vx,vy){ // касается ли узел (вершину сетки) стены или периметра
+    if(vx===0||vy===0||vx===this.w||vy===this.h)return true;
+    return !!(this.wv[vy-1]?.[vx-1]||this.wv[vy]?.[vx-1]||this.wh[vy-1]?.[vx-1]||this.wh[vy-1]?.[vx]);
+  }
+
+  lone(t,x,y){ // отдельная стена, не связанная ни с одной другой
+    const ends=t==='v'?[[x+1,y],[x+1,y+1]]:[[x,y+1],[x+1,y+1]];
+    return ends.every(([vx,vy])=>!this.attached(vx,vy));
+  }
+
+  nbrs(x,y){
+    const{w,h}=this,r=[];
+    if(x<w-1&&!this.wv[y][x])r.push([x+1,y]);
+    if(x>0&&!this.wv[y][x-1])r.push([x-1,y]);
+    if(y<h-1&&!this.wh[y][x])r.push([x,y+1]);
+    if(y>0&&!this.wh[y-1][x])r.push([x,y-1]);
+    return r;
+  }
+
+  distFrom(src){ // BFS: расстояние до ближайшего источника
+    const{w,h}=this,d=Array.from({length:h},()=>Array(w).fill(-1)),q=[];
+    for(const[x,y]of src){d[y][x]=0;q.push([x,y]);}
+    for(let k=0;k<q.length;k++){
+      const[x,y]=q[k];
+      for(const[a,b]of this.nbrs(x,y))if(d[b][a]<0){d[b][a]=d[y][x]+1;q.push([a,b]);}
+    }
+    return d;
+  }
+
+  connected(){
+    return this.distFrom([[0,0]]).every(r=>r.every(v=>v>=0));
+  }
+
+  grow(){
+    const{w,h}=this,cand=[];
+    for(let y=0;y<h;y++)for(let x=0;x<w-1;x++)cand.push(['v',x,y]);
+    for(let y=0;y<h-1;y++)for(let x=0;x<w;x++)cand.push(['h',x,y]);
+    cand.sort(()=>Math.random()-.5);
+    const target=w*h*0.55;
+    let count=0;
+    for(const[t,x,y]of cand){
+      if(count>=target)break;
+      if(!this.canWall(t,x,y))continue;
+      const ext=this.extends(t,x,y);
+      const p=ext?0.85:(this.lone(t,x,y)?0.12:0.45);
+      if(Math.random()>=p)continue;
+      this.setWall(t,x,y,true);
+      if(!this.connected()){this.setWall(t,x,y,false);continue;}
+      count++;
+    }
+  }
+
+  addBoxes(){
+    const{w,h}=this,goal=Math.max(1,Math.round(w*h/50));
+    let placed=0;
+    for(let k=0;k<goal*4&&placed<goal;k++){
+      const bw=2+rnd(2),bh=2;
+      if(w<bw+3||h<bh+3)break;
+      const x0=1+rnd(w-bw-2),y0=1+rnd(h-bh-2);
+      const x1=x0+bw-1,y1=y0+bh-1;
+      const edges=[];
+      for(let x=x0;x<=x1;x++)edges.push(['h',x,y0-1],['h',x,y1]);
+      for(let y=y0;y<=y1;y++)edges.push(['v',x0-1,y],['v',x1,y]);
+      const gap=rnd(edges.length);
+      const walls=edges.filter((_,i)=>i!==gap);
+      const done=[];let ok=true;
+      for(const[t,x,y]of walls){
+        if(!this.canWall(t,x,y)){ok=false;break;}
+        this.setWall(t,x,y,true);done.push([t,x,y]);
+      }
+      if(ok&&this.connected()){placed++;continue;}
+      for(const[t,x,y]of done)this.setWall(t,x,y,false);
+    }
+  }
+
+  buildSides(){
+    const{w,h,wv,wh}=this;
+    this.g=Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>{
+      let s='';
+      if(y===0)s+='n';else if(wh[y-1][x])s+='n';
+      if(y===h-1)s+='s';else if(wh[y][x])s+='s';
+      if(x===0)s+='w';else if(wv[y][x-1])s+='w';
+      if(x===w-1)s+='e';else if(wv[y][x])s+='e';
+      return s;
+    }));
+  }
+  spawnFar(n){
+    const{w,h}=this,pts=[[rnd(w),rnd(h)]];
+    while(pts.length<n){
+      const d=this.distFrom(pts);
+      let best=-1,pool=[];
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const v=d[y][x];
+        if(v>best){best=v;pool=[[x,y]];}
+        else if(v===best)pool.push([x,y]);
+      }
+      pts.push(pool[rnd(pool.length)]);
+    }
+    return pts;
+  }
+  rects(i,j){
+    const T=this.T,t=CFG.WALL_T*T,x=i*T,y=j*T,s=this.g[j][i],r=[];
+    if(s.includes('n'))r.push([x,y,T,t]);
+    if(s.includes('s'))r.push([x,y+T-t,T,t]);
+    if(s.includes('w'))r.push([x,y,t,T]);
+    if(s.includes('e'))r.push([x+T-t,y,t,T]);
+    return r;
+  }
+
+  breakAt(x,y){ // ломает внутреннюю стену под точкой; true — точка на внешней стене или за картой
+    const T=this.T,t=CFG.WALL_T*T,i=Math.floor(x/T),j=Math.floor(y/T),s=this.g[j]?.[i];
+    if(s===undefined)return true;
+    const bx=x-i*T,by=y-j*T;
+    const hit=[['n',by<t],['s',by>T-t],['w',bx<t],['e',bx>T-t]].find(([k,c])=>c&&s.includes(k));
+    if(!hit)return false;
+    const k=hit[0],[dx,dy,opp]={n:[0,-1,'s'],s:[0,1,'n'],w:[-1,0,'e'],e:[1,0,'w']}[k];
+    const ni=i+dx,nj=j+dy;
+    if(!this.inBounds(ni,nj))return true; // внешняя стена
+    this.g[j][i]=s.replace(k,'');
+    this.g[nj][ni]=this.g[nj][ni].replace(opp,'');
+    return false;
+  }
+
+  inBounds(i,j){return i>=0&&j>=0&&i<this.w&&j<this.h;}
+
+  pointWall(x,y){
+    const i=Math.floor(x/this.T),j=Math.floor(y/this.T);
+    if(!this.inBounds(i,j))return true;
+    return this.rects(i,j).some(([rx,ry,rw,rh])=>x>=rx&&x<=rx+rw&&y>=ry&&y<=ry+rh);
+  }
+
+  circleHit(x,y,r){
+    const T=this.T,x0=Math.floor((x-r)/T),x1=Math.floor((x+r)/T),y0=Math.floor((y-r)/T),y1=Math.floor((y+r)/T);
+    for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
+      if(!this.inBounds(i,j))return true;
+      for(const[rx,ry,rw,rh]of this.rects(i,j)){
+        const cx=Math.max(rx,Math.min(x,rx+rw)),cy=Math.max(ry,Math.min(y,ry+rh));
+        if((x-cx)**2+(y-cy)**2<r*r)return true;
+      }
+    }
+    return false;
+  }
+}
+
+// === Танк ===
+class Tank{
+  constructor(g,x,y,color,ctrl,name){
+    Object.assign(this,{g,x,y,color,ctrl,name,a:0,v:0,hp:g.opts.hp,ammo:g.opts.ammo,boost:0,alive:true,fireWas:false,nukes:0,bomb:null,maxAmmo:g.opts.ammo,special:null});
+  }
+  get R(){return this.g.T/4;}
+
+  revive(){this.alive=true;this.carry=false;this.touching=false;this.hp=this.g.opts.hp;this.ammo=this.maxAmmo;this.v=0;this.special=null;this.bomb=null;this.mg=null;}
+
+  update(dt){
+    if(!this.alive)return;
+    if(this.cd>0)this.cd-=dt;
+    const{g,ctrl}=this,inp=g.input,T=g.T,d=inp.down;
+    let thr,fire;
+    if(ctrl.mouse){
+      const m=inp.mouse,step=CFG.TURN*dt;
+      const want=Math.atan2(m.y-this.y,m.x-this.x);
+      this.a+=Math.max(-step,Math.min(step,norm(want-this.a)));
+      thr=m.r?1:0;fire=m.l;
+    }else{
+      this.a+=((d[ctrl.r]?1:0)-(d[ctrl.l]?1:0))*CFG.TURN*dt;
+      thr=(d[ctrl.u]?1:0)-(d[ctrl.d]?1:0);fire=!!d[ctrl.f];
+    }
+    if(this.boost>0)this.boost-=dt;
+    const maxV=CFG.MAXV*g.opts.speed*T*(this.boost>0?1.6:1)*(this.carry?0.75:1)*(this.mg&&this.mg.pressed?0.7:1);
+    if(g.opts.smooth){
+      this.v=thr?Math.max(-maxV,Math.min(maxV,this.v+thr*CFG.ACC*T*dt)):this.v*Math.pow(0.05,dt);
+    }else{
+      this.v=thr*maxV; // мгновенный разгон и остановка
+    }
+    const mx=Math.cos(this.a)*this.v*dt,my=Math.sin(this.a)*this.v*dt,R=this.R;
+    // подшаги короче толщины стены: танк не может проскочить тонкую полоску
+    const n=Math.max(1,Math.ceil(Math.hypot(mx,my)/(T*CFG.STEP))),sx=mx/n,sy=my/n;
+    let blocked=false;
+    for(let k=0;k<n;k++){
+      if(g.free(this.x+sx,this.y+sy,R,this)){this.x+=sx;this.y+=sy;}
+      else{ // скольжение вдоль стены
+        blocked=true;
+        if(g.free(this.x+sx,this.y,R,this))this.x+=sx;
+        else if(g.free(this.x,this.y+sy,R,this))this.y+=sy;
+        else break;
+      }
+    }
+    if(blocked&&g.opts.smooth)this.v*=0.93;
+    if(g.opts.deadWalls){
+      const hitWall=g.map.circleHit(this.x,this.y,R+1);
+      if(hitWall&&!this.touching){
+        this.touching=true;
+        this.hp--;
+        if(this.hp<=0)this.die();
+      }else if(!hitWall)this.touching=false;
+    }
+    if(this.special==='machine')this.updateMG(dt,fire);
+    else if(fire&&!this.fireWas)this.shoot();
+    if(blocked&&thr&&this.breach>0){
+      const dir=thr>0?this.a:this.a+Math.PI,
+        R=this.R,ax=this.x+Math.cos(dir)*(R+this.g.T*0.06),
+        ay=this.y+Math.sin(dir)*(R+this.g.T*0.06);
+      if(this.g.map.pointWall(ax,ay)&&!this.g.map.breakAt(ax,ay))this.breach--;
+    }
+    this.fireWas=fire;
+  }
+
+  updateMG(dt,fire){
+    const m=this.mg;
+    if(!m)return;
+    if(!m.pressed){
+      if(fire)m.pressed=true;
+      else return; // бонус ждёт, пока игрок нажмёт стрельбу
+    }
+    if(!fire||m.shots>=35){ // отпустили кнопку или патроны кончились
+      this.special=null;
+      this.mg=null;
+      return;
+    }
+    m.t+=dt;
+    if(m.t<2)return; // первые 2 секунды ничего не стреляем
+    m.acc+=dt*7; // 7 дробинок в секунду
+    while(m.acc>=1&&m.shots<35){
+      m.acc-=1;
+      m.shots++;
+      const c=Math.cos(this.a),s=Math.sin(this.a);
+      this.g.pellets.push(new Pellet(this,c,s));
+    }
+  }
+
+  die(killer=null){
+    if(!this.alive)return;
+    this.alive=false;
+    this.hp=0;
+    this.v=0;
+    this.bomb=null;
+    if(killer&&killer!==this)killer.g.registerKill(killer);
+    if(!JOKES||this.alarm)return;
+    new Audio('died1.mp3').play().catch(()=>{});
+  }
+
+  shoot(){
+    // if(this.cd>0)return; // после выстрела ракетой нельзя стрелять 5 секунд
+    if(this.bomb&&!this.bomb.dead){this.bomb.explode(this.g);return;}
+    if(this.special){
+      const k=this.special;this.special=null;
+      if(k==='laser'){
+        this.g.lasers.push(new Laser(this,this.g));
+        new Audio('laser.mp3').play().catch(()=>{});
+      }
+      else if(k==='missile'){
+        this.g.missiles.push(new Missile(this,this.g));
+        this.cd=5;
+        if(JOKES)new Audio('missile1.mp3').play().catch(()=>{});
+      }
+      else if(k==='railgun')this.g.rails.push(new RailShot(this,this.g));
+      else if(k==='shotgun'){
+        new Audio('shotgun.mp3').play().catch(()=>{});
+        for(let i=0;i<10;i++){
+          const a=this.a+(Math.random()-0.5)*Math.PI/2; // конус 90° перед дулом
+          this.g.pellets.push(new Pellet(this,Math.cos(a),Math.sin(a)));
+        }
+      }
+      else this.bomb=this.g.launchBomb(this);
+      return;
+    }
+    if(this.g.bullets.filter(b=>b.owner===this).length>=this.ammo)return;
+    const c=Math.cos(this.a),s=Math.sin(this.a),o=this.R+4;
+    this.g.bullets.push(new Bullet(this,this.x+c*o,this.y+s*o,c,s));
+  }
+  draw(c){
+    if(!this.alive)return;
+    const T=this.g.T,L=T/2,W=T*0.4;
+    c.save();c.translate(this.x,this.y);c.rotate(this.a);
+    c.fillStyle='#111';c.fillRect(-L/2,-W/2-3,L,3);c.fillRect(-L/2,W/2,L,3); // гусеницы
+    c.fillStyle=this.color;c.fillRect(-L/2+2,-W/2,L-4,W); // корпус
+    c.fillStyle='#222';c.fillRect(-T*0.1,-T*0.1,T*0.2,T*0.2); // башня
+    c.fillRect(0,-T*0.03,T*0.25,T*0.06); // дуло
+    c.restore();
+    if(this.label){
+      c.save();c.font=`bold ${T*0.22}px Arial`;c.textAlign='center';c.textBaseline='bottom';
+      c.lineWidth=3;c.strokeStyle='#000';c.fillStyle=this.labelColor;
+      c.strokeText(this.label,this.x,this.y-T*0.3);
+      c.fillText(this.label,this.x,this.y-T*0.3);
+      c.restore();
+    }
+  }
+}
+
+// === Пуля ===
+class Bullet{
+  constructor(owner,x,y,dx,dy){
+    const s=CFG.BSPEED*owner.g.T;
+    Object.assign(this,{owner,x,y,vx:dx*s,vy:dy*s,life:owner.g.opts.bulletLife,bounces:0,dead:false});
+  }
+  update(dt,g){
+    if((this.life-=dt)<=0){this.dead=true;return;}
+    const T=g.T,n=Math.max(1,Math.ceil(Math.hypot(this.vx,this.vy)*dt/(T*CFG.STEP))),sdt=dt/n;
+    for(let k=0;k<n;k++){
+      const nx=this.x+this.vx*sdt,ny=this.y+this.vy*sdt;
+      const hx=g.map.pointWall(nx,this.y),hy=g.map.pointWall(this.x,ny);
+      if(hx||hy||g.map.pointWall(nx,ny)){
+        if(hx)this.vx=-this.vx;
+        if(hy)this.vy=-this.vy;
+        if(!hx&&!hy){this.vx=-this.vx;this.vy=-this.vy;}
+        this.bounces++;continue;
+      }
+      this.x=nx;this.y=ny;
+      for(const t of g.tanks){
+        if(!t.alive||(t===this.owner&&this.bounces===0))continue;
+        if(Math.hypot(t.x-this.x,t.y-this.y)<t.R+3){
+          if(t.hp<=0)t.die(this.owner);
+          this.dead=true;return;
+        }
+      }
+    }
+  }
+  draw(c){c.fillStyle=this.owner.color;c.beginPath();c.arc(this.x,this.y,3,0,7);c.fill();}
+}
+
+// === Ядерная бомба ===
+class Bomb{
+  constructor(owner,x,y,dx,dy){
+    const s=CFG.BSPEED*owner.g.T/3;
+    Object.assign(this,{owner,x,y,vx:dx*s,vy:dy*s,life:CFG.NUKE_LIFE,dead:false,
+      R:CFG.BULLET_R*CFG.BOMB_SCALE});
+  }
+  update(dt,g){
+    if((this.life-=dt)<=0)return this.explode(g);
+    const T=g.T,n=Math.max(1,Math.ceil(Math.hypot(this.vx,this.vy)*dt/(T*CFG.STEP))),sdt=dt/n;
+    for(let k=0;k<n&&!this.dead;k++){
+      const nx=this.x+this.vx*sdt,ny=this.y+this.vy*sdt;
+      const hx=g.map.circleHit(nx,this.y,this.R),hy=g.map.circleHit(this.x,ny,this.R);
+      const hd=!hx&&!hy&&g.map.circleHit(nx,ny,this.R);
+      if(hx||hy||hd){if(hx||hd)this.vx=-this.vx;if(hy||hd)this.vy=-this.vy;continue;}
+      this.x=nx;this.y=ny;
+    }
+  }
+  explode(g){
+    if(this.dead)return;
+    this.dead=true;
+    new Audio('bomb1.mp3').play().catch(()=>{}); // звук один раз
+    g.stopAlarm();
+    const T=g.T;
+    for(let k=0;k<CFG.NUKE_SHARDS;k++){
+      const a=Math.random()*Math.PI*2,sp=CFG.SHARD_SPEED*T*(0.5+Math.random());
+      g.shards.push(new Shard(this.x,this.y,Math.cos(a)*sp,Math.sin(a)*sp,a,T,this.owner));
+    }
+  }
+  draw(c){
+    const gr=c.createRadialGradient(this.x,this.y,this.R*0.2,this.x,this.y,this.R);
+    gr.addColorStop(0,'#ff8a80');gr.addColorStop(1,'#b71c1c');
+    c.fillStyle=gr;c.beginPath();c.arc(this.x,this.y,this.R,0,7);c.fill();
+  }
+}
+
+// === Осколок-треугольник ===
+class Shard{
+  constructor(x,y,vx,vy,a,T,owner){Object.assign(this,{x,y,vx,vy,a,T,owner,life:CFG.SHARD_LIFE,dead:false});}
+  update(dt,g){
+    if((this.life-=dt)<=0){this.dead=true;return;}
+    const n=Math.max(1,Math.ceil(Math.hypot(this.vx,this.vy)*dt/(g.T*CFG.STEP))),sdt=dt/n;
+    for(let k=0;k<n&&!this.dead;k++){
+      this.x+=this.vx*sdt;this.y+=this.vy*sdt;
+      if(g.map.breakAt(this.x,this.y))this.dead=true;
+    }
+  }
+  draw(c){
+    c.save();c.translate(this.x,this.y);c.rotate(this.a);
+    c.fillStyle='#ffb300';c.beginPath();
+    c.moveTo(this.T*0.12,0);c.lineTo(-this.T*0.08,this.T*0.06);c.lineTo(-this.T*0.08,-this.T*0.06);
+    c.fill();c.restore();
+  }
+}
+
+class Laser{
+  constructor(owner,g){
+    const a=owner.a,dx=Math.cos(a),dy=Math.sin(a),x=owner.x+dx*owner.R,y=owner.y+dy*owner.R;
+    Object.assign(this,{g,owner,hx:x,hy:y,dx,dy,len:0,bounces:0,done:false,dead:false,age:0,
+      hist:[[0,0]],maxLen:CFG.LASER_LEN*g.T,seg:CFG.SEG*g.T,c:[[x,y,0,dx,dy]],
+      ox:owner.x,oy:owner.y});
+  }
+  step(d,sim){
+    const m=this.g.map;
+    if(this.len>=this.maxLen){this.done=true;return;}
+    const nx=this.hx+this.dx*d,ny=this.hy+this.dy*d;
+    const hx=m.pointWall(nx,this.hy),hy=m.pointWall(this.hx,ny);
+    if(hx||hy||m.pointWall(nx,ny)){
+      if(this.bounces>=CFG.LASER_BOUNCES){this.done=true;return;}
+      if(hx)this.dx=-this.dx;
+      if(hy)this.dy=-this.dy;
+      if(!hx&&!hy){this.dx=-this.dx;this.dy=-this.dy;}
+      this.bounces++;
+      this.c.push([this.hx,this.hy,this.len,this.dx,this.dy]);
+      return;
+    }
+    this.hx=nx;this.hy=ny;this.len+=d;
+    if(!sim)m.breakAt(nx,ny);
+  }
+  tailLen(){ // где находится хвост лазера: участки старше LASER_LIFE уже исчезли
+    const t=this.age-CFG.LASER_LIFE;let L=0;
+    for(const[age,len]of this.hist){if(age>=t)break;L=len;}
+    return Math.floor(L/this.seg)*this.seg;
+  }
+  update(dt){
+    this.age+=dt;
+    if(!this.done){
+      let rem=CFG.LASER_SPEED*this.g.T*dt;
+      while(rem>0&&!this.done){const d=Math.min(2,rem);rem-=d;this.step(d);}
+    }
+    this.hist.push([this.age,this.len]);
+    while(this.hist.length>1&&this.hist[1][0]<this.age-CFG.LASER_LIFE)this.hist.shift();
+    const a=this.tailLen(),b=Math.floor(this.len/this.seg)*this.seg;
+    if(this.done&&a>=b){this.dead=true;return;}
+    const P=this.poly(a,b);
+    for(let i=0;i<P.length-1;i++){
+      const p=P[i],q=P[i+1];
+      for(const t of this.g.tanks){
+        if(!t.alive)continue;
+        if(t===this.owner){
+          if(Math.hypot(q[0]-this.ox,q[1]-this.oy)<2*t.R)continue;
+          if(segDist(t.x,t.y,p[0],p[1],q[0],q[1])<t.R*0.9)t.die(this.owner);
+          continue;
+        }
+        if(segDist(t.x,t.y,p[0],p[1],q[0],q[1])<t.R)t.die(this.owner);
+        continue;
+      }
+    }
+  }
+  poly(a,b){ // видимая часть лазера между расстояниями a и b вдоль пути
+    const P=[];
+    for(let i=0;i<this.c.length;i++){
+      const[x,y,L,dx,dy]=this.c[i],n=this.c[i+1],E=n?n[2]:Infinity;
+      if(L>=b)break;
+      const s0=Math.max(L,a),s1=Math.min(E,b);
+      if(s1<=s0)continue;
+      P.push([x+dx*(s0-L),y+dy*(s0-L)],[x+dx*(s1-L),y+dy*(s1-L)]);
+    }
+    return P;
+  }
+  draw(c){
+    const P=this.poly(this.tailLen(),Math.floor(this.len/this.seg)*this.seg);
+    if(P.length<2)return;
+    c.save();c.strokeStyle='#ff2020';c.lineWidth=5;c.lineJoin='round';c.shadowColor='#f00';c.shadowBlur=12;
+    c.beginPath();c.moveTo(P[0][0],P[0][1]);
+    for(const p of P.slice(1))c.lineTo(p[0],p[1]);
+    c.stroke();c.restore();
+  }
+}
+
+class Missile{
+  constructor(owner,g){
+    const T=g.T;
+    this.owner=owner;this.g=g;
+    this.a=owner.a;
+    this.x=owner.x+Math.cos(owner.a)*(owner.R+4);
+    this.y=owner.y+Math.sin(owner.a)*(owner.R+4);
+    this.sp=T*3;   // скорость, пикселей в секунду
+    this.turn=3.5; // скорость поворота, радиан в секунду
+    this.R=T*0.07; // размер
+    this.life=10;  // время жизни после выстрела (с)
+    this.flown=0;  // пройденный путь
+    this.dead=false;
+    this.slow=0.1;  // оставшееся время замедления, секунды
+  }
+  canHit(t){
+    if(!t.alive)return false;
+    if(t===this.owner)return this.flown>=this.g.T;
+    // владелец уязвим только после того, как ракета отлетела на одну клетку
+    return !(CFG.TEAM&&t.team===this.owner.team);
+  }
+
+  pickTarget(){
+    let best=null,bd=Infinity;
+    for(const t of this.g.tanks){
+      if(!this.canHit(t))continue;
+      const d=Math.hypot(t.x-this.x,t.y-this.y);
+      if(d<bd){bd=d;best=t;}
+    }
+    return best;
+  }
+
+  clearTo(tx,ty){
+    // есть ли прямая видимость до точки без стен
+    const g=this.g,T=g.T,dx=tx-this.x,dy=ty-this.y;
+    const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/(T*0.2)));
+    for(let k=1;k<=n;k++){
+      if(g.map.circleHit(this.x+dx*k/n,this.y+dy*k/n,this.R))return false;
+    }
+    return true;
+  }
+
+  aimAt(t,dt){
+    // возвращает точку, к которой ракета должна лететь
+    const g=this.g,T=g.T;
+    if(this.clearTo(t.x,t.y)){this.navT=0;return[t.x,t.y];}
+
+    const tc=[Math.floor(t.x/T),Math.floor(t.y/T)],key=tc.join(',');
+    this.navT-=dt;
+    if(this.navT<=0||key!==this.fkey){
+      this.navT=0.15; // карту пересчитываем не чаще раза в 0.15 секунды
+      this.fkey=key;
+      this.field=g.map.distFrom([tc]);
+    }
+
+    const ci=Math.floor(this.x/T),cj=Math.floor(this.y/T),f=this.field;
+    if(!f[cj]||f[cj][ci]<0)return[t.x,t.y];
+
+    let best=[ci,cj],bv=f[cj][ci];
+    for(const[a,b]of g.map.nbrs(ci,cj)){
+      if(f[b][a]<bv){bv=f[b][a];best=[a,b];}
+    }
+    return[(best[0]+.5)*T,(best[1]+.5)*T];
+  }
+
+  update(dt){
+    const g=this.g,T=g.T;
+    if((this.life-=dt)<=0){this.dead=true;return;}
+    if(this.slow>0)this.slow-=dt;
+    if(this.flown>=3*T){
+      const t=this.pickTarget();
+      if(t){
+        const[ax,ay]=this.aimAt(t,dt);
+        const want=Math.atan2(ay-this.y,ax-this.x);
+        const step=this.turn*dt;
+        this.a+=Math.max(-step,Math.min(step,norm(want-this.a)));
+      }
+    }
+    const speed=this.sp*(this.slow>0?0.35:1);
+    const d=speed*dt,n=Math.max(1,Math.ceil(d/(T*CFG.STEP))),s=d/n;
+    for(let k=0;k<n;k++){
+      const nx=this.x+Math.cos(this.a)*s,ny=this.y+Math.sin(this.a)*s;
+      if(!g.map.circleHit(nx,ny,this.R)){
+        this.x=nx;this.y=ny;this.flown+=s;
+      }else{
+        const hx=g.map.circleHit(nx,this.y,this.R);
+        const hy=g.map.circleHit(this.x,ny,this.R);
+        let dx=Math.cos(this.a),dy=Math.sin(this.a);
+        if(hx||!hy)dx=-dx;
+        if(hy||!hx)dy=-dy;
+        this.a=Math.atan2(dy,dx);
+        this.slow=0.6;
+        return;
+      }
+      for(const t of g.tanks){
+        if(!this.canHit(t))continue;
+        if(Math.hypot(t.x-this.x,t.y-this.y)<t.R+this.R){
+          t.die(this.owner);this.dead=true;return;
+        }
+      }
+    }
+  }
+  draw(c){
+    const r=this.R*1.6;
+    c.save();c.translate(this.x,this.y);c.rotate(this.a);
+    c.fillStyle=this.owner.color;
+    c.beginPath();
+    c.moveTo(r,0);c.lineTo(-r*0.7,-r*0.7);c.lineTo(-r*0.7,r*0.7);c.closePath();
+    c.fill();
+    c.restore();
+  }
+}
+
+// === Рельсотрон ===
+class RailShot{
+  constructor(owner,g){
+    const T=g.T,R0=owner.R+4;
+    this.owner=owner;this.g=g;this.a=owner.a;
+    this.x=owner.x+Math.cos(owner.a)*R0;
+    this.y=owner.y+Math.sin(owner.a)*R0;
+    this.age=0;this.life=0.35; // время жизни лазера
+    this.thin=T*0.04;this.thick=T*0.28;
+    this.len=0;this.dead=false;
+    this.fire();
+  }
+  fire(){
+    // мгновенно ломает внутренние стены и убивает танки по пути до края карты
+    const g=this.g,T=g.T,c=Math.cos(this.a),s=Math.sin(this.a),step=T*0.05;
+    const max=(g.map.w+g.map.h)*T*2;
+    let d=0;
+    while(d<max){
+      d+=step;
+      const px=this.x+c*d,py=this.y+s*d;
+      if(g.map.breakAt(px,py))break; // внешняя стена или край карты
+        for(const t of g.tanks){
+        if(!t.alive)continue;
+        if(Math.hypot(t.x-px,t.y-py)<t.R+T*0.1)t.die(this.owner);
+      }
+    }
+    const railSound = new Audio('railgun.ogg');
+    railSound.play().catch(()=>{});
+    this.len=d;
+  }
+  update(dt){
+    if((this.age+=dt)>=this.life)this.dead=true;
+  }
+  draw(c){
+    const k=Math.min(1,this.age/0.12); // толщина растёт за 0.12 секунды
+    const w=this.thin+(this.thick-this.thin)*k;
+    c.save();c.translate(this.x,this.y);c.rotate(this.a);
+    c.fillStyle='rgba(120,220,255,0.9)';
+    c.fillRect(0,-w/2,this.len,w);
+    c.restore();
+  }
+}
+
+// === Дробинка ===
+class Pellet{
+  constructor(owner,dx,dy){
+    const g=owner.g,T=g.T,s=CFG.BSPEED*T*2.5;
+    Object.assign(this,{owner,g,x:owner.x,y:owner.y,vx:dx*s,vy:dy*s,traveled:0,dead:false});
+    // стартуем у края корпуса, а не за стеной: если точка уже в стене, дробинка не создаётся
+    const sx=owner.x+dx*(owner.R+1),sy=owner.y+dy*(owner.R+1);
+    if(g.map.pointWall(sx,sy)){this.dead=true;return;}
+    this.x=sx;this.y=sy;
+  }
+  update(dt,g){
+    const T=g.T,dist=Math.hypot(this.vx,this.vy)*dt,
+      n=Math.max(1,Math.ceil(dist/(T*CFG.STEP))),sdt=dt/n;
+    for(let k=0;k<n&&!this.dead;k++){
+      const nx=this.x+this.vx*sdt,ny=this.y+this.vy*sdt;
+      if(g.map.pointWall(nx,ny)){this.dead=true;return;}
+      this.traveled+=Math.hypot(nx-this.x,ny-this.y);
+      this.x=nx;this.y=ny;
+      for(const t of g.tanks){
+        if(!t.alive)continue;
+        if(t===this.owner&&this.traveled<T)continue;
+        if(Math.hypot(t.x-this.x,t.y-this.y)<t.R+2){
+          if(!hurt(t,this.owner))continue;
+          if(t.hp<=0)t.die(this.owner);
+          this.dead=true;return;
+        }
+      }
+    }
+  }
+  draw(c){c.fillStyle=this.owner.color;c.beginPath();c.arc(this.x,this.y,2,0,7);c.fill();}
+}
+
+class Flag{
+  constructor(x,y,R){this.hx=x;this.hy=y;this.R=R;this.reset();}
+  setCarrier(t){
+    if(this.carrier)this.carrier.carry=false;
+    this.carrier=t;
+    if(t)t.carry=true;
+  }
+  reset(){this.x=this.hx;this.y=this.hy;this.setCarrier(null);this.timer=0;}
+  drop(x,y){this.x=x;this.y=y;this.setCarrier(null);this.timer=0.75;} // через сколько секунд флаг пропадёт
+  update(dt,tanks){
+    if(this.carrier&&!this.carrier.alive)this.drop(this.carrier.x,this.carrier.y);
+    if(this.carrier){this.x=this.carrier.x;this.y=this.carrier.y;return;}
+    if(this.timer>0&&(this.timer-=dt)<=0)this.reset();
+    const t=tanks.find(t=>t.alive&&Math.hypot(t.x-this.x,t.y-this.y)<this.R);
+    if(t)this.setCarrier(t);
+  }
+}
+class FlagMode{
+  constructor(g,colors){
+    const T=g.T,w=g.map.w,h=g.map.h,c=i=>(i+.5)*T;
+    const corners=[[c(0),c(0)],[c(w-1),c(h-1)],[c(w-1),c(0)],[c(0),c(h-1)]];
+    this.bases=colors.map((color,i)=>({x:corners[i][0],y:corners[i][1],R:T*0.5,color}));
+    this.flag=new Flag(c(Math.floor(w/2)),c(Math.floor(h/2)),T*0.35);
+  }
+  update(dt,tanks){
+    for(const t of tanks){
+      if(t.alive){t.dead=false;continue;}
+      if(!t.dead){
+        t.dead=true;t.respawnT=0.35; // через сколько секунд возрадится танк
+        if(this.flag.carrier===t)this.flag.drop(t.x,t.y);
+      }
+      if((t.respawnT-=dt)<=0){
+        const b=this.bases[t.idx];
+        t.x=b.x;t.y=b.y;t.revive();t.dead=false;
+      }
+    }
+    this.flag.update(dt,tanks);
+    const c=this.flag.carrier;
+    if(c){
+      const b=this.bases[c.idx];
+      if(Math.hypot(c.x-b.x,c.y-b.y)<b.R)return c;
+    }
+    return null;
+  }
+  draw(c){
+    this.bases.forEach(b=>{
+      c.save();c.globalAlpha=0.5;c.fillStyle=b.color;
+      c.beginPath();c.arc(b.x,b.y,b.R,0,Math.PI*2);c.fill();c.restore();
+    });
+    const f=this.flag;
+    c.save();
+    c.fillStyle='#fff';c.fillRect(f.x-1,f.y-f.R,2,f.R*2);
+    c.fillStyle='#ffd60a';
+    c.beginPath();c.moveTo(f.x,f.y-f.R);c.lineTo(f.x+f.R,f.y-f.R*0.6);c.lineTo(f.x,f.y-f.R*0.2);c.fill();
+    c.restore();
+  }
+}
+
+// === Игра (матч из нескольких раундов) ===
+class Game{
+  constructor(){
+    this.input=new Input();this.active=false;this.timer=null;this.paused=false;
+    this.showFps=false;this.frames=0;this.fpsT=0;
+    this.fpsEl=document.createElement('div');
+    this.fogCv=document.createElement('canvas');
+    this.fogC=this.fogCv.getContext('2d');
+    Object.assign(this.fpsEl.style,{position:'fixed',left:'8px',bottom:'8px',
+      font:'bold 14px monospace',color:'#0f0',background:'rgba(0,0,0,.5)',
+      padding:'2px 6px',borderRadius:'4px',pointerEvents:'none',display:'none',zIndex:'1000'});
+    document.body.appendChild(this.fpsEl);
+    window.addEventListener('keydown',e=>{
+      if(e.code==='KeyF'&&!e.repeat){
+        this.showFps=!this.showFps; // F включает и выключает счётчик FPS
+        this.fpsEl.style.display=this.showFps?'block':'none';
+      }
+    });
+    this.loopB=t=>this.loop(t);
+  }
+  countFps(el){
+    this.frames++;this.fpsT+=el;
+    if(this.fpsT>=500){
+      if(this.showFps)this.fpsEl.textContent=`FPS: ${Math.round(this.frames*1000/this.fpsT)}`;
+      this.frames=0;this.fpsT=0;
+    }
+  }
+  start(players,target,opts){
+    this.players=players;this.target=target;this.opts=opts;
+    this.scores=players.map(()=>0);
+    this.active=true;
+    this.kills=players.map(()=>0);
+    this.newRound();
+  }
+  newRound(){
+    this.map=new GameMap(this.opts);
+    const{w,h}=this.map;
+    const hudH=hudEl.offsetHeight;
+    const T=Math.max(8,Math.floor(Math.min((innerWidth-10)/w,(innerHeight-hudH-10)/h)));
+    this.T=T;this.map.T=T;
+    cv.width=w*T;cv.height=h*T;
+    this.fogCv.width=cv.width;this.fogCv.height=cv.height;
+
+    this.wallCv=document.createElement('canvas');
+    this.wallCv.width=cv.width;this.wallCv.height=cv.height;
+    const wc=this.wallCv.getContext('2d');wc.fillStyle=this.opts.wall;
+    for(let j=0;j<this.map.h;j++)for(let i=0;i<this.map.w;i++)
+    for(const[x,y,w,h]of this.map.rects(i,j))wc.fillRect(x,y,w,h);
+
+    // спавн: каждый следующий игрок стартует как можно дальше от уже стоящих (по проходам)
+    const colors=this.players.map(p=>p.color);
+    this.ctf=this.opts.mode==='ctf'?new FlagMode(this,colors):null;
+    const spots=this.ctf?null:this.map.spawnFar(this.players.length);
+    this.tanks=this.players.map((p,i)=>{
+      const x=this.ctf?this.ctf.bases[i].x:(spots[i][0]+.5)*T;
+      const y=this.ctf?this.ctf.bases[i].y:(spots[i][1]+.5)*T;
+      const t=new Tank(this,x,y,p.color,p.ctrl,p.name);
+      t.idx=i;t.label=p.label;t.labelColor=p.labelColor;
+      t.a=Math.atan2(h*T/2-y,w*T/2-x);return t;
+    });
+
+    this.bullets=[];this.lasers=[];this.bonuses=[];this.bombs=[];this.shards=[];this.missiles=[];this.rails=[];this.pellets=[];
+    this.bt=0;this.ht=0;this.grace=null;this.stopAlarm();
+    this.running=true;this.last=performance.now();
+    msg.classList.add('hide');
+    this.hud();
+    requestAnimationFrame(this.loopB);
+  }
+  registerKill(killer){
+    const i=this.tanks.indexOf(killer);
+    if(i<0)return;
+    const n=++this.kills[i];
+    if(JOKES){
+      const k=((n-1)%7)+1; // 1..7, после 7 снова 1
+      new Audio(`${k}kill.mp3`).play().catch(()=>{});
+    }
+  }
+  free(x,y,r,self){
+    if(this.map.circleHit(x,y,r))return false;
+    return this.tanks.every(t=>t===self||!t.alive||Math.hypot(t.x-x,t.y-y)>=t.R+r);
+  }
+  loop(now){
+    if(!this.running)return;
+    requestAnimationFrame(this.loopB);
+    const el=now-this.last;
+    const dt=Math.min(el/1000,0.05);this.last=now;
+    if(!this.paused)this.update(dt);this.draw();
+    this.countFps(el);
+  }
+  drawFog(){
+    const f=this.fogC,T=this.T,R=T*2.5; // радиус видимости в клетках: 2.5
+    f.globalCompositeOperation='source-over';
+    f.fillStyle='#000';
+    f.fillRect(0,0,cv.width,cv.height);
+    f.globalCompositeOperation='destination-out';
+    const src=this.tanks.filter(t=>t.alive).map(t=>[t.x,t.y]);
+    const flag=this.ctf&&this.ctf.flag;
+    if(flag)src.push([flag.x,flag.y]);
+    for(const[x,y]of src){
+      const g=f.createRadialGradient(x,y,R*0.6,x,y,R);
+      g.addColorStop(0,'rgba(0,0,0,1)');
+      g.addColorStop(1,'rgba(0,0,0,0)');
+      f.fillStyle=g;
+      f.beginPath();f.arc(x,y,R,0,Math.PI*2);f.fill();
+    }
+    ctx.drawImage(this.fogCv,0,0);
+  }
+  bombsHitTanks(){
+    for(const b of this.bombs){
+      if(b.dead)continue;
+      for(const t of this.tanks){
+        if(!t.alive)continue;
+        const d=Math.hypot(t.x-b.x,t.y-b.y);
+        if(t===b.owner){
+          if(d>t.R+b.R)b.armed=true; // владелец защищён, пока бомба рядом с ним
+          if(!b.armed)continue;
+        }
+        if(d<t.R+b.R){
+          b.explode(this); // взрыв при касании любого танка
+          break;
+        }
+      }
+    }
+  }
+
+  killTanksByShards(){
+    for(const s of this.shards){
+      for(const t of this.tanks){
+        if(!t.alive)continue;
+        if(Math.hypot(t.x-s.x,t.y-s.y)<t.R+(s.R||2))t.die(s.owner);
+      }
+    }
+  }
+
+  update(dt){
+    this.tanks.forEach(t=>t.update(dt));
+    this.bullets.forEach(b=>b.update(dt,this));
+    this.bullets=this.bullets.filter(b=>!b.dead);
+    this.bombs.forEach(b=>b.update(dt,this));
+    this.bombs=this.bombs.filter(b=>!b.dead);
+    this.bombsHitTanks();
+    this.shards.forEach(s=>s.update(dt,this));
+    this.shards=this.shards.filter(s=>!s.dead);
+    this.killTanksByShards();
+    this.lasers.forEach(l=>l.update(dt));
+    this.lasers=this.lasers.filter(l=>!l.dead);
+    this.missiles.forEach(m=>m.update(dt));
+    this.missiles=this.missiles.filter(m=>!m.dead);
+    this.rails.forEach(r=>r.update(dt));
+    this.rails=this.rails.filter(r=>!r.dead);
+    this.pellets=this.pellets.filter(p=>{p.update(dt,this);return !p.dead;});
+    if(!this.bombs.length)this.stopAlarm();
+
+    if((this.bt+=dt)>=CFG.BONUS_EVERY){this.bt=0;this.spawnBonus();}
+    this.bonuses=this.bonuses.filter(b=>{
+      b.life-=dt;
+      const t=this.tanks.find(t=>t.alive&&Math.hypot(t.x-b.x,t.y-b.y)<this.T/2);
+      if(t&&this.canPick(t,b.type)){this.applyBonus(t,b.type);return false;}
+      return b.life>0;
+    });
+    if((this.ht-=dt)<=0){this.ht=0.2;this.hud();}
+    if(this.ctf){
+      const w=this.ctf.update(dt,this.tanks);
+      if(w)this.endRound(w);
+      return;
+    }
+    const alive=this.tanks.filter(t=>t.alive);
+    if(alive.length<=1){
+      if(this.grace===null)this.grace=CFG.GRACE;
+      this.grace-=dt;
+      if(alive.length===0)return this.endRound(null);
+      if(this.grace<=0)return this.endRound(alive[0]);
+    }
+  }
+  endRound(w){
+    this.running=false;this.hud();
+    this.stopAlarm();
+    let text;
+    if(w){
+      this.scores[this.tanks.indexOf(w)]++;
+      text=`Раунд: победил ${w.name}`;
+    }else text='Раунд: ничья, очки не начисляются';
+    const champ=this.scores.findIndex(s=>s>=this.target);
+    if(champ>=0){
+      this.active=false;
+      win.textContent=`Победил: ${this.players[champ].name}`;
+      win.style.color=this.players[champ].color;
+      fin.textContent=this.scoreText();
+      over.classList.remove('hide');
+      return;
+    }
+    msg.textContent=`${text} · ${this.scoreText()}`;
+    msg.classList.remove('hide');
+    this.timer=setTimeout(()=>this.newRound(),CFG.NEXT_ROUND);
+  }
+  toMenu(){
+    this.active=false;this.running=false;
+    this.stopAlarm()
+    clearTimeout(this.timer);
+    msg.classList.add('hide');over.classList.add('hide');
+    menu.classList.remove('hide');
+  }
+  scoreText(){return this.players.map((p,i)=>`${p.name}: ${this.scores[i]}`).join(' | ');}
+    spawnBonus(){
+      const max=CFG.MAX_BONUS;
+      if(max===0||(max>0&&this.bonuses.length>=max))return; // 0 — бонусов нет, -1 — без ограничений
+      const m=this.map,T=this.T,types=Object.keys(BTYPES);
+      const free=[];
+      for(let j=0;j<m.h;j++)for(let i=0;i<m.w;i++){
+        const x=(i+.5)*T,y=(j+.5)*T;
+        if(this.tanks.some(t=>t.alive&&Math.hypot(t.x-x,t.y-y)<T))continue;
+        if(this.bonuses.some(b=>b.x===x&&b.y===y))continue;
+        free.push([x,y]);
+      }
+      if(!free.length)return;
+      const[x,y]=free[rnd(free.length)];
+      this.bonuses.push({x,y,type:types[rnd(types.length)],life:CFG.BONUS_LIFE});
+    }
+    applyBonus(p,type){
+      switch(type){
+        case 'hp':    p.hp++;break;
+        case 'speed': p.boost=(p.boost>0?p.boost:0)+5;break;
+        case 'ammo':  p.ammo++;p.maxAmmo++;break;
+        case 'nuke':
+        case 'laser':
+        case 'missile':
+          if(this.canPick(p,type))p.special=type;
+          break;
+        case 'railgun':
+          if(this.canPick(p,type)){
+            p.special='railgun';
+            p.cd=0.25;
+            new Audio('loadrailgun.ogg').play().catch(()=>{});
+          }
+          break;
+        case 'shotgun':
+          if(this.canPick(p,type)){
+            p.special='shotgun';
+            new Audio('loadshotgun.ogg').play().catch(()=>{});
+          }
+          break;
+        case 'machine':
+          if(this.canPick(p,type)){
+            p.special='machine';
+            p.mg={pressed:false,t:0,shots:0,acc:0};
+          }
+          break;
+        case 'breach':
+          p.breach=3;
+          break;
+      }
+    }
+    canPick(p,type){
+      const WEAPON=['nuke','laser','missile','railgun','shotgun'];
+      return !(WEAPON.includes(type)&&p.special);
+    }
+
+  launchBomb(t){
+    const c=Math.cos(t.a),s=Math.sin(t.a),o=t.R+this.T*0.25+2;
+    const b=new Bomb(t,t.x+c*o,t.y+s*o,c,s);
+    this.bombs.push(b);this.startAlarm();return b;
+  }
+  startAlarm(){
+    if(!JOKES||this.alarm)return;
+    this.alarm=new Audio('alert1.mp3');
+    this.alarm.loop=true;
+    this.alarm.play().catch(()=>{});
+  }
+  stopAlarm(){if(this.alarm){this.alarm.pause();this.alarm=null;}}
+
+  draw(){
+    const T=this.T,m=this.map,c=ctx;
+    c.fillStyle=this.opts.floor;c.fillRect(0,0,cv.width,cv.height);
+    c.fillStyle=this.opts.wall;
+    for(let j=0;j<m.h;j++)for(let i=0;i<m.w;i++)
+      for(const[x,y,w,h]of m.rects(i,j))c.fillRect(x,y,w,h);
+
+    c.textAlign='center';c.textBaseline='middle';
+    for(const b of this.bonuses){
+      const d=BTYPES[b.type];
+      c.fillStyle=d.c;
+      if(b.type==='nuke'||b.type==='laser')c.fillRect(b.x-T*0.25,b.y-T*0.25,T*0.5,T*0.5);
+      else{c.beginPath();c.arc(b.x,b.y,T*0.25,0,7);c.fill();}
+      c.fillStyle='#fff';c.font=`bold ${T*0.3}px Arial`;c.fillText(d.s,b.x,b.y);
+    }
+
+    this.tanks.forEach(t=>{
+      t.draw(c);
+      if(t.special==='laser')drawLaserPreview(t,this,c);
+      if(t.special==='railgun'&&t.cd<=0)drawRailPreview(t,this,c);
+    });
+    if(this.ctf)this.ctf.draw(c);
+    this.lasers.forEach(l=>l.draw(c));
+    this.bullets.forEach(b=>b.draw(c));
+    this.pellets.forEach(p=>p.draw(c));
+    this.bombs.forEach(b=>b.draw(c));
+    this.shards.forEach(s=>s.draw(c));
+    this.missiles.forEach(m=>m.draw(c));
+    this.rails.forEach(r=>r.draw(c));
+    if(this.opts.fog===1)this.drawFog();
+
+    if(JOKES&&this.bombs.length&&Math.floor(performance.now()/300)%2){
+      c.fillStyle='#ff1744';
+      c.font=`bold ${Math.min(cv.width/16,56)}px Arial`;
+      c.fillText('ВНИМАНИЕ! ЯДЕРНАЯ УГРОЗА',cv.width/2,cv.height/2);
+    }
+  }
+
+  hud(){
+    const grace=this.grace!==null&&this.grace>0?`<span>Раунд завершится через ${this.grace.toFixed(1)} с</span>`:'';
+    hudEl.innerHTML=this.tanks.map((t,i)=>
+      `<span style="color:${t.color}">${t.name}: ${t.alive?'♥'.repeat(Math.max(0,t.hp)):'✖'} | патроны: ${t.ammo}${t.boost>0?' | ⚡':''} | очки: ${this.scores[i]}/${this.target}</span>`).join('')+grace;
+  }
+}
+
+// === Меню ===
+const game=new Game();
+const cnt=document.getElementById('cnt'),names=document.getElementById('names');
+const COOKIE_DAYS=3650;
+const SETTING_IDS=['cnt','tgt','hp','ammo','speed','smooth','floorColor','wallColor','bltime','minW','maxW','minH','maxH','names','jokes','music','mode','noWalls','deadWalls','fog'];
+const DEFAULTS={cnt:3,tgt:3,hp:3,ammo:3,speed:1,smooth:0,floorColor:'#77767b',wallColor:'#5e5c64',bltime:5,minW:10,maxW:16,minH:10,maxH:16,names:0,jokes:1,music:0,mode:'ctf',noWalls:0,deadWalls:0,fog:0};
+
+function setSeg(seg,v){
+  document.querySelectorAll(`[data-seg="${seg}"] button`).forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));
+}
+document.querySelectorAll('[data-seg="mode"] button').forEach(b=>b.onclick=()=>{
+  document.getElementById('mode').value=b.dataset.v;
+  setSeg('mode',b.dataset.v);
+  saveSettings();
+});
+
+// Синхронизация ползунков и числовых полей
+document.querySelectorAll('#menu input[data-for]').forEach(num=>{
+  const r=document.getElementById(num.dataset.for);
+  r.addEventListener('input',()=>{num.value=r.value;saveSettings();});
+  num.addEventListener('input',()=>{
+    if(num.value==='')return;
+    r.value=Math.min(+r.max,Math.max(+r.min,+num.value));
+    saveSettings();
+  });
+  num.addEventListener('change',()=>{num.value=r.value;});
+});
+
+// Минимум не может быть больше максимума
+function linkRange(minId,maxId){
+  const mn=document.getElementById(minId),mx=document.getElementById(maxId);
+  mn.addEventListener('input',()=>{
+    if(+mx.value<+mn.value){mx.value=mn.value;mx.dispatchEvent(new Event('input'));}
+  });
+  mx.addEventListener('input',()=>{
+    if(+mn.value>+mx.value){mn.value=mx.value;mn.dispatchEvent(new Event('input'));}
+  });
+}
+linkRange('minW','maxW');linkRange('minH','maxH');
+
+// === Сохранение настроек в cookie ===
+function setCookie(name,val){
+  document.cookie=`${encodeURIComponent(name)}=${encodeURIComponent(val)};max-age=${COOKIE_DAYS*86400};path=/;SameSite=Lax`;
+}
+function getCookie(name){
+  const m=document.cookie.split('; ').find(c=>c.startsWith(encodeURIComponent(name)+'='));
+  return m?decodeURIComponent(m.split('=')[1]):null;
+}
+function saveSettings(){
+  SETTING_IDS.forEach(id=>setCookie('t_'+id,document.getElementById(id).value));
+  setCookie('t_tanks',JSON.stringify(readTanks()));
+}
+function applySettings(values,tanks){
+  for(const id of SETTING_IDS){
+    const v=values[id];
+    if(v!==undefined&&v!==null)document.getElementById(id).value=String(v);
+  }
+  document.querySelectorAll('input[data-for]').forEach(t=>t.value=document.getElementById(t.dataset.for).value);
+  setSeg('cnt',cnt.value);
+  renderTanks(tanks||false);
+}
+function loadSettings(){
+  const values={};
+  SETTING_IDS.forEach(id=>{const v=getCookie('t_'+id);if(v!==null)values[id]=v;});
+  let tanks=null;
+  try{tanks=JSON.parse(getCookie('t_tanks')||'null');}catch(e){}
+  applySettings(values,tanks);
+}
+
+function resetSettings(){
+  applySettings(DEFAULTS,null);
+  saveSettings();
+}
+function drawLaserPreview(t,g,c){
+  const l=new Laser(t,g),limit=7*l.seg;
+  while(!l.done&&l.len<limit)l.step(2,true);
+  const P=l.poly(0,Math.min(l.len,limit));
+  if(P.length<2)return;
+  c.save();c.setLineDash([6,6]);c.strokeStyle='rgba(255,0,0,0.6)';c.lineWidth=2;
+  c.beginPath();c.moveTo(P[0][0],P[0][1]);
+  for(const p of P.slice(1))c.lineTo(p[0],p[1]);
+  c.stroke();c.restore();
+}
+function segDist(px,py,ax,ay,bx,by){
+  const vx=bx-ax,vy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*vx+(py-ay)*vy)/(vx*vx+vy*vy||1)));
+  return Math.hypot(px-(ax+vx*t),py-(ay+vy*t));
+}
+function drawRailPreview(t,g,c){
+  const T=g.T,W=g.map.w*T,H=g.map.h*T,ca=Math.cos(t.a),sa=Math.sin(t.a);
+  let L=Infinity;
+  if(ca>0)L=Math.min(L,(W-t.x)/ca);else if(ca<0)L=Math.min(L,-t.x/ca);
+  if(sa>0)L=Math.min(L,(H-t.y)/sa);else if(sa<0)L=Math.min(L,-t.y/sa);
+  const x0=t.x+ca*(t.R+4),y0=t.y+sa*(t.R+4);
+  c.save();
+  c.globalAlpha=0.35;c.strokeStyle='#ff1744';c.lineWidth=T*0.25;
+  c.beginPath();c.moveTo(x0,y0);c.lineTo(t.x+ca*L,t.y+sa*L);c.stroke();
+  c.restore();
+}
+
+// Сохраняем при любом изменении в меню
+menu.addEventListener('change',saveSettings);
+menu.addEventListener('input',e=>{if(e.target.type==='color'||e.target.type==='text')saveSettings();});
+document.getElementById('reset').onclick=resetSettings;
+
+loadSettings();
+
+document.getElementById('start').onclick=()=>{
+  const n=+cnt.value,target=+document.getElementById('tgt').value;
+  const opts={
+    mode:'ctf',
+    hp:+document.getElementById('hp').value,
+    ammo:+document.getElementById('ammo').value,
+    speed:+document.getElementById('speed').value,
+    bulletLife:+document.getElementById('bltime').value,
+    minW:+document.getElementById('minW').value,
+    maxW:+document.getElementById('maxW').value,
+    minH:+document.getElementById('minH').value,
+    maxH:+document.getElementById('maxH').value,
+    smooth:document.getElementById('smooth').value==='1',
+    floor:document.getElementById('floorColor').value,
+    noWalls:document.getElementById('noWalls').value==='1',
+    deadWalls:document.getElementById('deadWalls').value==='1',
+    fog:+document.getElementById('fog').value,
+    wall:document.getElementById('wallColor').value};
+  const KEYSETS=[KEYS[0],KEYS[2],KEYS[1],{mouse:true}];
+  const showNames=names.value==='1';
+  const players=[...document.querySelectorAll('.tank-row')].map((row,i)=>{
+    const k=+row.querySelector('.ctl').dataset.ctl;
+    const title=row.querySelector('.nm').value.trim()||`Игрок ${i+1}`;
+    return{name:title,color:row.querySelector('.sw').value,ctrl:KEYSETS[k],label:showNames?title:null,labelColor:'#ffffff'};
+  });
+  JOKES=document.getElementById('jokes').value==='1';
+  MUSIC=document.getElementById('music').value==='1';
+  menu.classList.add('hide');
+  game.start(players,target,opts);
+};
+
+document.getElementById('again').onclick=()=>{
+  over.classList.add('hide');menu.classList.remove('hide');
+};
+
+document.querySelectorAll('[data-seg="cnt"] button').forEach(b=>b.onclick=()=>{
+  cnt.value=b.dataset.v;
+  setSeg('cnt',b.dataset.v);
+  renderTanks(readTanks());
+  saveSettings();
+});
+
+(function() {
+		  	let isSpinning = false;
+		  	let spinSpeed = 3;
+		  	//let rotationAxis = "xyz";
+
+		    const style = document.createElement("style");
+		    style.textContent = `
+@keyframes spin3d {
+	0% {
+		transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+	}
+	100% {
+		transform: rotateX(360deg) rotateY(360deg) rotateZ(360deg);
+	}
+}
+
+@keyframes spinX {
+	0% { transform: rotateX(0deg); }
+	100% { transform: rotateX(360deg); }
+}
+
+@keyframes spinY {
+	 0% { transform: rotateY(0deg); }
+	100% { transform: rotateY(360deg); }
+}
+
+@keyframes spinZ {
+	 0% { transform: rotateZ(0deg); }
+	100% { transform: rotateZ(360deg); }
+}
+
+.spinning {
+	animation: spin3d ${spinSpeed}s linear infinite !important;
+	perspective: 1000px;
+}
+
+.spinning.axisX {
+	animation: spinX ${spinSpeed}s linear infinite !important;
+}
+
+.spinning.axisY {
+	 animation: spinY ${spinSpeed}s linear infinite !important;
+}
+
+.spinning.axisZ {
+	animation: spinZ ${spinSpeed}s linear infinite !important;
+}
+
+@keyframes glitch {
+	0% {
+		text-shadow: -2px 0 #ff00de, 2px 0 #00ffff;
+	}
+	14% {
+		text-shadow: -2px 0 #ff00de, 2px 0 #00ffff;
+	}
+	15% {
+		text-shadow: -2px 0 #00ffff, 2px 0 #ff00de;
+	}
+	49% {
+		text-shadow: -2px 0 #00ffff, 2px 0 #ff00de;
+	}
+	50% {
+		text-shadow: -2px 0 #ff00de, 2px 0 #00ffff;
+	}
+	100% {
+		text-shadow: -2px 0 #ff00de, 2px 0 #00ffff;
+	}
+}
+
+.glitch {
+	 animation: glitch 0.3s infinite !important;
+	color: #0ff;
+}
+`;
+document.head.appendChild(style);
+
+function spinAll() {
+const elements = document.querySelectorAll("*");
+  elements.forEach((el, index) => {
+  el.classList.add("spinning");
+
+  //Разные оси для разных элементов
+  if (index % 3 === 1) el.classList.add("axisX");
+  if (index % 3 === 0) el.classList.add("axisY");
+  else el.classList.add("axisZ");
+  });
+}
+
+function stopAll() {
+  document.querySelectorAll(".spinning").forEach(el => {
+    el.classList.remove("spinning", "axisX", "axisY", "axisZ");
+  });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Delete") {
+    e.preventDefault();
+    isSpinning = !isSpinning;
+
+  if (isSpinning) {
+    spinAll();
+  } else {
+    stopAll();
+    }
+  }
+});
+})();
+
+// === Ё: подтверждения выхода в меню ===
+const ask=document.getElementById('ask');
+function openAsk(){ask.classList.remove('hide');game.paused=true;}
+function closeAsk(){ask.classList.add('hide');game.paused=false;}
+addEventListener('keydown',e=>{
+  if(e.code!=='Backquote'||e.repeat||!game.active)return;
+  if(ask.classList.contains('hide'))openAsk();else closeAsk();
+});
+document.getElementById('askYes').onclick=()=>{closeAsk();game.toMenu();};
+document.getElementById('askNo').onclick=closeAsk;
+
+// === Полноэкранный режим ===
+const fsBtn=document.getElementById('fs');
+fsBtn.onclick=()=>{
+  if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen();
+};
+</script>
+</body></html>
