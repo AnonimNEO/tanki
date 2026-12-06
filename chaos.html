@@ -1228,7 +1228,7 @@ class Game{
     this.countFps(el);
   }
   drawFog(){
-    const f=this.fogC,T=this.T,R=T*2.5; // радиус видимости в клетках: 2.5
+    const f=this.fogC,T=this.T,R=T*1.5; // радиус видимости в клетках: 2.5
     f.globalCompositeOperation='source-over';
     f.fillStyle='#000';
     f.fillRect(0,0,cv.width,cv.height);
