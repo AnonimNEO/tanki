@@ -71,7 +71,7 @@ button.on{background:#1d4ed8;border-color:#8fb4ff}
 </style></head>
 <body>
 <div id="menu" class="ov">
-  <h1>Танки v0.14.1 Beta</h1>
+  <h1>Танки v0.14.2 Beta</h1>
 
   <div class="grid">
     <div class="panel">
@@ -1178,7 +1178,7 @@ class Game{
     this.countFps(el);
   }
   drawFog(){
-    const f=this.fogC,T=this.T,R=T*2.5; // радиус видимости в клетках: 2.5
+    const f=this.fogC,T=this.T,R=T*1.5; // радиус видимости в клетках: 2.5
     f.globalCompositeOperation='source-over';
     f.fillStyle='#000';
     f.fillRect(0,0,cv.width,cv.height);
