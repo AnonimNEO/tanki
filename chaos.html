@@ -276,10 +276,10 @@ let MUSIC=true;
 const CFG = {
   MAXV: 5,          // базовая скорость танка (клеток в секунду)
   ACC: 3,           // ускорение танка при плавном движении
-  BSPEED: 50,        // скорость пули (умножается на T)
+  BSPEED: 50,       // скорость пули (умножается на T)
   TURN: 5,          // скорость поворота танка (рад/с)
   LIFE: 5,          // время жизни пули (с)
-  BONUS_EVERY: 0.35,   // интервал появления бонуса (с)
+  BONUS_EVERY: 0.75,// интервал появления бонуса (с)
   BONUS_LIFE: 20,   // время, которое бонус лежит на карте (с)
   MAX_BONUS: -1,    // -1 — без ограничений, 0 — бонусов нет, N — максимум N
   BOOST: 2,         // длительность ускорения от бонуса Speed (с)
@@ -290,15 +290,15 @@ const CFG = {
   STEP: 0.1,        // шаг подсчёта движения в долях T (должен быть меньше WALL_T)
   NUKE_LIFE: 10,    // время до автоматического взрыва ядерки (с)
   NUKE_SHARDS: 35,  // количество осколков при взрыве ядерки
-  SHARD_SPEED: 5, // скорость осколков (умножается на T)
+  SHARD_SPEED: 5,   // скорость осколков (умножается на T)
   SHARD_LIFE: 1.5,  // время жизни осколка (с)
   BULLET_R: 4.5,    // радиус пули (px)
-  BOMB_SCALE: 1.25,  // во сколько раз бомба больше пули
-  FPS_CAP: 1000,     // максимальная частота кадров
-  LASER_SPEED:120,   // скорость роста луча, в T за секунду
-  LASER_LEN:30,     // максимальная длина лазера, в T
+  BOMB_SCALE: 1.25, // во сколько раз бомба больше пули
+  FPS_CAP: 1000,    // максимальная частота кадров
+  LASER_SPEED:120,  // скорость роста луча, в T за секунду
+  LASER_LEN:12,     // максимальная длина лазера, в T
   SEG:0.5,          // сегмент лазера, половина танка (в T)
-  LASER_BOUNCES:25,  // количество отражений лазера от стен
+  LASER_BOUNCES:25, // количество отражений лазера от стен
   LASER_LIFE:0.75,  // сколько секунд живёт каждый участок лазера
 };
 const SIDES=['n','e','s','w','c'];
@@ -307,7 +307,7 @@ const KEYS=[
   {u:'ArrowUp',d:'ArrowDown',l:'ArrowLeft',r:'ArrowRight',f:'KeyM'},
   {u:'KeyI',d:'KeyK',l:'KeyJ',r:'KeyL',f:'KeyY'}];
 const COLORS=['#e74c3c','#3498db','#2ecc71','#f1c40f'];
-const BTYPES={hp:{c:'#e91e63',s:'+'},nuke:{c:'#ff0000',s:'Я'},laser:{c:'#e01b24',s:'Л',sq:true},missile:{c:'#e01b24',s:'Р'},railgun:{c:'#1e6bff',s:'Р'}};
+const BTYPES={nuke:{c:'#ff0000',s:'Я'},laser:{c:'#e01b24',s:'Л',sq:true},missile:{c:'#e01b24',s:'Р'},railgun:{c:'#1e6bff',s:'Р'}};
 const rnd=n=>Math.floor(Math.random()*n);
 const norm=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -899,8 +899,8 @@ class Missile{
     this.a=owner.a;
     this.x=owner.x+Math.cos(owner.a)*(owner.R+4);
     this.y=owner.y+Math.sin(owner.a)*(owner.R+4);
-    this.sp=T*3;   // скорость, пикселей в секунду
-    this.turn=3.5; // скорость поворота, радиан в секунду
+    this.sp=T*4;   // скорость, пикселей в секунду
+    this.turn=2.5; // скорость поворота, радиан в секунду
     this.R=T*0.07; // размер
     this.life=10;  // время жизни после выстрела (с)
     this.flown=0;  // пройденный путь
